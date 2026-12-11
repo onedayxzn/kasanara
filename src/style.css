@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --color-washi: #F0E3CE;
+  --color-washi-light: #F7EFE1;
+  --color-sumi: #0D0D15;
+  --color-vermilion: #E85D35;
+  --color-vermilion-dark: #D04B25;
+  --color-indigo-ink: #2A4056;
+  --color-prussian: #003153;
+  --color-ochre: #CC7722;
+
+  --font-display: "Cinzel", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-display);
+    background-color: #F0E3CE;
+    color: #0D0D15;
+    line-height: 1.6;
+  }
+}
+
+/* Washi paper subtle grain overlay */
+.washi-bg {
+  background-color: #F0E3CE;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+}
+
+/* Woodblock card & panel */
+.ukiyo-card {
+  background-color: #F7EFE1;
+  border: 1.5px solid #0D0D15;
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 12px rgba(13, 13, 21, 0.06), 3px 3px 0px #0D0D15;
+  transition: transform 200ms ease-out, box-shadow 200ms ease-out;
+}
+
+.ukiyo-card-hover:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(13, 13, 21, 0.1), 4px 4px 0px #0D0D15;
+}
+
+/* Primary CTA Button */
+.ukiyo-btn-primary {
+  background-color: #E85D35;
+  color: #F0E3CE;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  border: 1.5px solid #0D0D15;
+  padding: 0.625rem 1rem;
+  transition: background-color 200ms ease-out, transform 150ms ease-out, box-shadow 200ms ease-out;
+  cursor: pointer;
+}
+
+.ukiyo-btn-primary:hover:not(:disabled) {
+  background-color: #D04B25;
+  box-shadow: 2px 2px 0px #0D0D15;
+}
+
+.ukiyo-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ukiyo-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Secondary / Ghost Button */
+.ukiyo-btn-secondary {
+  background-color: #F7EFE1;
+  color: #2A4056;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  border: 1.5px solid #2A4056;
+  padding: 0.625rem 1rem;
+  transition: background-color 200ms ease-out, transform 150ms ease-out;
+  cursor: pointer;
+}
+
+.ukiyo-btn-secondary:hover:not(:disabled) {
+  background-color: #E6D6BC;
+}
+
+.ukiyo-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Inputs */
+.ukiyo-input {
+  width: 100%;
+  background-color: #FBF6EC;
+  color: #0D0D15;
+  border: 1px solid #2A4056;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9375rem;
+  outline: none;
+  transition: border-color 200ms ease-out, box-shadow 200ms ease-out;
+}
+
+.ukiyo-input:focus {
+  border-color: #E85D35;
+  box-shadow: 0 0 0 2px #F0E3CE, 0 0 0 4px #E85D35;
+}
+
+/* Entry & Page transitions */
+.fade-page-enter-active,
+.fade-page-leave-active {
+  transition: opacity 200ms ease-out;
+}
+.fade-page-enter-from,
+.fade-page-leave-to {
+  opacity: 0;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-ukiyo-enter {
+  animation: fadeSlideUp 420ms ease-out both;
+}
