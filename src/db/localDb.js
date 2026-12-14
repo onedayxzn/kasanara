@@ -55,10 +55,16 @@ export async function exportLocalBackup() {
 
 export async function importLocalBackup(data) {
   if (!data || typeof data !== 'object') throw new Error('Format file backup tidak valid.')
-  if (Array.isArray(data.wallets)) await localDb.wallets.bulkPut(data.wallets)
-  if (Array.isArray(data.categories)) await localDb.categories.bulkPut(data.categories)
-  if (Array.isArray(data.budgets)) await localDb.budgets.bulkPut(data.budgets)
-  if (Array.isArray(data.transactions)) await localDb.transactions.bulkPut(data.transactions)
+  const validRows = (arr) =>
+    Array.isArray(arr) ? arr.filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && x.id) : []
+  const w = validRows(data.wallets)
+  const c = validRows(data.categories)
+  const b = validRows(data.budgets)
+  const t = validRows(data.transactions)
+  if (w.length) await localDb.wallets.bulkPut(w)
+  if (c.length) await localDb.categories.bulkPut(c)
+  if (b.length) await localDb.budgets.bulkPut(b)
+  if (t.length) await localDb.transactions.bulkPut(t)
   await recalculateLocalWalletBalances()
 }
 
@@ -67,9 +73,11 @@ export async function recalculateLocalWalletBalances() {
   const txs = (await localDb.transactions.toArray()).filter((t) => !t.is_deleted)
 
   for (const w of wallets) {
-    let bal = Number(w.initial_balance || 0)
+    const init = Number(w.initial_balance)
+    let bal = Number.isFinite(init) ? init : 0
     for (const tx of txs) {
-      const amt = Number(tx.amount || 0)
+      const rawAmt = Number(tx.amount)
+      const amt = Number.isFinite(rawAmt) ? rawAmt : 0
       if (tx.transaction_type === 'income' && tx.wallet === w.id) {
         bal += amt
       } else if (tx.transaction_type === 'expense' && tx.wallet === w.id) {
