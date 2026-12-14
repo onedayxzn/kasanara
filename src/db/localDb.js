@@ -11,6 +11,16 @@ localDb.version(1).stores({
   syncMeta: 'key',
 })
 
+localDb.version(2).stores({
+  wallets: 'id, user_id, name, is_deleted, updated_at',
+  categories: 'id, user_id, name, category_type, is_deleted, updated_at',
+  budgets: 'id, user_id, category, wallet, is_deleted, updated_at',
+  transactions: 'id, user_id, transaction_type, date, wallet, target_wallet, category, budget, is_deleted, updated_at',
+  bills: 'id, due_date, frequency, is_paid, is_deleted, updated_at',
+  syncQueue: '++seq, entity, id, action, updated_at',
+  syncMeta: 'key',
+})
+
 export function newUUID() {
   return crypto.randomUUID()
 }
@@ -38,11 +48,12 @@ export async function seedDefaultCategoriesIfEmpty() {
 }
 
 export async function exportLocalBackup() {
-  const [wallets, categories, budgets, transactions] = await Promise.all([
+  const [wallets, categories, budgets, transactions, bills] = await Promise.all([
     localDb.wallets.toArray(),
     localDb.categories.toArray(),
     localDb.budgets.toArray(),
     localDb.transactions.toArray(),
+    localDb.bills.toArray(),
   ])
   return {
     exported_at: new Date().toISOString(),
@@ -50,6 +61,7 @@ export async function exportLocalBackup() {
     categories: categories.filter((x) => !x.is_deleted),
     budgets: budgets.filter((x) => !x.is_deleted),
     transactions: transactions.filter((x) => !x.is_deleted),
+    bills: bills.filter((x) => !x.is_deleted),
   }
 }
 
@@ -61,10 +73,12 @@ export async function importLocalBackup(data) {
   const c = validRows(data.categories)
   const b = validRows(data.budgets)
   const t = validRows(data.transactions)
+  const bl = validRows(data.bills)
   if (w.length) await localDb.wallets.bulkPut(w)
   if (c.length) await localDb.categories.bulkPut(c)
   if (b.length) await localDb.budgets.bulkPut(b)
   if (t.length) await localDb.transactions.bulkPut(t)
+  if (bl.length) await localDb.bills.bulkPut(bl)
   await recalculateLocalWalletBalances()
 }
 
