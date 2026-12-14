@@ -1,6 +1,6 @@
 {
   "appId": "com.budgeting.keuangan",
-  "appName": "Budgeting Keuangan",
+  "appName": "Kasanara",
   "webDir": "dist",
   "server": {
     "androidScheme": "http"
