@@ -106,13 +106,13 @@ const barData = computed(() => ({
         </p>
       </div>
 
-      <div class="flex flex-wrap gap-2">
-        <select v-model="selectedWallet" class="ukiyo-input !w-auto text-sm">
+      <div class="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2 lg:w-auto">
+        <select v-model="selectedWallet" class="ukiyo-input text-xs min-[360px]:text-sm">
           <option value="">Semua Dompet</option>
           <option v-for="w in store.wallets" :key="w.id" :value="w.id">{{ w.name }}</option>
         </select>
-        <input v-model="startDate" type="date" class="ukiyo-input !w-auto font-mono text-sm" />
-        <input v-model="endDate" type="date" class="ukiyo-input !w-auto font-mono text-sm" />
+        <input v-model="startDate" type="date" aria-label="Tanggal Mulai" class="ukiyo-input font-mono text-xs min-[360px]:text-sm" />
+        <input v-model="endDate" type="date" aria-label="Tanggal Selesai" class="ukiyo-input font-mono text-xs min-[360px]:text-sm" />
       </div>
     </div>
 
@@ -129,7 +129,7 @@ const barData = computed(() => ({
           </div>
         </div>
         <div class="mt-6">
-          <p class="text-3xl sm:text-4xl font-mono font-semibold tracking-tight tabular-nums">
+          <p class="text-2xl min-[360px]:text-3xl sm:text-4xl font-mono font-semibold tracking-tight tabular-nums break-words">
             {{ formatCurrency(store.totalBalance) }}
           </p>
           <p class="text-xs text-[#F0E3CE]/75 mt-2">

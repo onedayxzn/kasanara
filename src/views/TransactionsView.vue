@@ -155,67 +155,109 @@ async function submitTx() {
       </button>
     </div>
 
-    <!-- Woodblock Table Panel -->
-    <div v-else class="ukiyo-card overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead class="bg-[#003153] text-[#F0E3CE] text-xs uppercase tracking-wider border-b-2 border-[#0D0D15]">
-            <tr>
-              <th class="px-4 py-3.5">Tanggal</th>
-              <th class="px-4 py-3.5">Deskripsi</th>
-              <th class="px-4 py-3.5">Dompet</th>
-              <th class="px-4 py-3.5">Kategori</th>
-              <th class="px-4 py-3.5 text-right">Nominal</th>
-              <th class="px-4 py-3.5 text-center">Aksi</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[#2A4056]/30">
-            <tr v-for="tx in filteredList" :key="tx.id" class="hover:bg-[#E6D6BC]/50 transition-colors">
-              <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#2A4056]">{{ tx.date }}</td>
-              <td class="px-4 py-3 font-semibold text-[#0D0D15]">
-                {{ tx.description || tx.transaction_type }}
-              </td>
-              <td class="px-4 py-3 text-[#2A4056]">
-                <span v-if="tx.transaction_type === 'transfer'">
-                  {{ walletName(tx.wallet) }} → {{ walletName(tx.target_wallet) }}
-                </span>
-                <span v-else>{{ walletName(tx.wallet) }}</span>
-              </td>
-              <td class="px-4 py-3 text-[#2A4056]">
-                {{ tx.transaction_type === 'transfer' ? 'Transfer' : categoryName(tx.category) }}
-              </td>
-              <td
-                class="px-4 py-3 text-right font-mono font-semibold whitespace-nowrap tabular-nums"
-                :class="
-                  tx.transaction_type === 'income'
-                    ? 'text-[#003153]'
-                    : tx.transaction_type === 'expense'
-                    ? 'text-[#E85D35]'
-                    : 'text-[#CC7722]'
-                "
-              >
-                {{ tx.transaction_type === 'income' ? '+' : tx.transaction_type === 'expense' ? '-' : '' }}
-                {{ formatCurrency(tx.amount) }}
-              </td>
-              <td class="px-4 py-3 text-center whitespace-nowrap">
-                <button
-                  @click="openEditModal(tx)"
-                  class="p-1.5 text-[#2A4056] hover:text-[#003153] cursor-pointer"
-                  title="Edit"
+    <!-- Mobile Phone Card List (< 768px, matches S3 & L2 in desain.pen) -->
+    <div v-else class="space-y-3">
+      <div class="md:hidden space-y-2.5">
+        <div
+          v-for="tx in filteredList"
+          :key="tx.id"
+          class="ukiyo-card p-3.5 flex items-center justify-between gap-2"
+        >
+          <div class="min-w-0">
+            <p class="font-bold text-sm text-[#0D0D15] truncate">
+              {{ tx.description || tx.transaction_type }}
+            </p>
+            <p class="text-[11px] font-mono text-[#2A4056] truncate">
+              {{ tx.date }} •
+              {{ tx.transaction_type === 'transfer' ? `${walletName(tx.wallet)} → ${walletName(tx.target_wallet)}` : walletName(tx.wallet) }}
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span
+              class="font-mono text-xs min-[360px]:text-sm font-semibold tabular-nums"
+              :class="
+                tx.transaction_type === 'income'
+                  ? 'text-[#003153]'
+                  : tx.transaction_type === 'expense'
+                  ? 'text-[#E85D35]'
+                  : 'text-[#CC7722]'
+              "
+            >
+              {{ tx.transaction_type === 'income' ? '+' : tx.transaction_type === 'expense' ? '-' : '' }}
+              {{ formatCurrency(tx.amount) }}
+            </span>
+            <button @click="openEditModal(tx)" class="p-1 text-[#2A4056] hover:text-[#003153]" title="Edit">
+              <Edit2 class="w-3.5 h-3.5" />
+            </button>
+            <button @click="store.deleteTransaction(tx.id)" class="p-1 text-[#2A4056] hover:text-[#E85D35]" title="Hapus">
+              <Trash2 class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tablet Woodblock Table Panel (>= 768px, matches TS3, TM3, TL3 in desain.pen) -->
+      <div class="hidden md:block ukiyo-card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#003153] text-[#F0E3CE] text-xs uppercase tracking-wider border-b-2 border-[#0D0D15]">
+              <tr>
+                <th class="px-4 py-3.5">Tanggal</th>
+                <th class="px-4 py-3.5">Deskripsi</th>
+                <th class="px-4 py-3.5">Dompet</th>
+                <th class="px-4 py-3.5">Kategori</th>
+                <th class="px-4 py-3.5 text-right">Nominal</th>
+                <th class="px-4 py-3.5 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#2A4056]/30">
+              <tr v-for="tx in filteredList" :key="tx.id" class="hover:bg-[#E6D6BC]/50 transition-colors">
+                <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#2A4056]">{{ tx.date }}</td>
+                <td class="px-4 py-3 font-semibold text-[#0D0D15]">
+                  {{ tx.description || tx.transaction_type }}
+                </td>
+                <td class="px-4 py-3 text-[#2A4056]">
+                  <span v-if="tx.transaction_type === 'transfer'">
+                    {{ walletName(tx.wallet) }} → {{ walletName(tx.target_wallet) }}
+                  </span>
+                  <span v-else>{{ walletName(tx.wallet) }}</span>
+                </td>
+                <td class="px-4 py-3 text-[#2A4056]">
+                  {{ tx.transaction_type === 'transfer' ? 'Transfer' : categoryName(tx.category) }}
+                </td>
+                <td
+                  class="px-4 py-3 text-right font-mono font-semibold whitespace-nowrap tabular-nums"
+                  :class="
+                    tx.transaction_type === 'income'
+                      ? 'text-[#003153]'
+                      : tx.transaction_type === 'expense'
+                      ? 'text-[#E85D35]'
+                      : 'text-[#CC7722]'
+                  "
                 >
-                  <Edit2 class="w-4 h-4" />
-                </button>
-                <button
-                  @click="store.deleteTransaction(tx.id)"
-                  class="p-1.5 text-[#2A4056] hover:text-[#E85D35] cursor-pointer"
-                  title="Hapus"
-                >
-                  <Trash2 class="w-4 h-4" />
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                  {{ tx.transaction_type === 'income' ? '+' : tx.transaction_type === 'expense' ? '-' : '' }}
+                  {{ formatCurrency(tx.amount) }}
+                </td>
+                <td class="px-4 py-3 text-center whitespace-nowrap">
+                  <button
+                    @click="openEditModal(tx)"
+                    class="p-1.5 text-[#2A4056] hover:text-[#003153] cursor-pointer"
+                    title="Edit"
+                  >
+                    <Edit2 class="w-4 h-4" />
+                  </button>
+                  <button
+                    @click="store.deleteTransaction(tx.id)"
+                    class="p-1.5 text-[#2A4056] hover:text-[#E85D35] cursor-pointer"
+                    title="Hapus"
+                  >
+                    <Trash2 class="w-4 h-4" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
