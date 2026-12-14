@@ -1,6 +1,5 @@
 import { App as CapApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
-import { Capacitor } from '@capacitor/core'
 import { localDb, recalculateLocalWalletBalances } from '../db/localDb'
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files'
@@ -65,99 +64,67 @@ async function createPkcePair() {
   return { verifier, challenge: base64UrlEncode(digest) }
 }
 
-function loadGisScript() {
-  if (window.google?.accounts?.oauth2) return Promise.resolve()
-  return new Promise((resolve, reject) => {
-    const s = document.createElement('script')
-    s.src = 'https://accounts.google.com/gsi/client'
-    s.async = true
-    s.onload = resolve
-    s.onerror = () => reject(new Error('Gagal memuat Google Identity Services.'))
-    document.head.appendChild(s)
-  })
-}
-
 export async function connectGoogleAccount(clientIdOverride) {
   if (clientIdOverride) saveGoogleSheetsConfig({ clientId: clientIdOverride })
   const { clientId } = getGoogleSheetsConfig()
   if (!clientId) {
-    throw new Error('Masukkan Google OAuth Client ID terlebih dahulu.')
+    throw new Error('Masukkan Google OAuth Client ID (Android) terlebih dahulu.')
   }
 
-  if (Capacitor.isNativePlatform()) {
-    const { verifier, challenge } = await createPkcePair()
-    const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth')
-    authUrl.searchParams.set('client_id', clientId)
-    authUrl.searchParams.set('redirect_uri', ANDROID_REDIRECT_URI)
-    authUrl.searchParams.set('response_type', 'code')
-    authUrl.searchParams.set('scope', OAUTH_SCOPE)
-    authUrl.searchParams.set('code_challenge', challenge)
-    authUrl.searchParams.set('code_challenge_method', 'S256')
-    authUrl.searchParams.set('access_type', 'offline')
-    authUrl.searchParams.set('prompt', 'consent')
+  const { verifier, challenge } = await createPkcePair()
+  const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+  authUrl.searchParams.set('client_id', clientId)
+  authUrl.searchParams.set('redirect_uri', ANDROID_REDIRECT_URI)
+  authUrl.searchParams.set('response_type', 'code')
+  authUrl.searchParams.set('scope', OAUTH_SCOPE)
+  authUrl.searchParams.set('code_challenge', challenge)
+  authUrl.searchParams.set('code_challenge_method', 'S256')
+  authUrl.searchParams.set('access_type', 'offline')
+  authUrl.searchParams.set('prompt', 'consent')
 
-    return new Promise((resolve, reject) => {
-      let listenerHandle = null
-      const cleanup = () => listenerHandle?.remove()
-
-      CapApp.addListener('appUrlOpen', async ({ url }) => {
-        if (!url.startsWith('com.budgeting.keuangan:')) return
-        cleanup()
-        try {
-          await Browser.close()
-        } catch {
-          // Ignore if already closed
-        }
-        const parsed = new URL(url)
-        const err = parsed.searchParams.get('error')
-        const code = parsed.searchParams.get('code')
-        if (err || !code) {
-          reject(new Error(err || 'Otorisasi Google dibatalkan.'))
-          return
-        }
-        try {
-          const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              client_id: clientId,
-              code,
-              code_verifier: verifier,
-              grant_type: 'authorization_code',
-              redirect_uri: ANDROID_REDIRECT_URI,
-            }),
-          })
-          const tokenData = await tokenResp.json()
-          if (!tokenResp.ok) throw new Error(tokenData.error_description || 'Gagal menukar token Google.')
-          saveTokenResponse(tokenData)
-          resolve(tokenData.access_token)
-        } catch (e) {
-          reject(e)
-        }
-      }).then((h) => {
-        listenerHandle = h
-      })
-
-      Browser.open({ url: authUrl.toString() })
-    })
-  }
-
-  // Web GIS Token Client
-  await loadGisScript()
   return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: OAUTH_SCOPE,
-      callback: (resp) => {
-        if (resp.error) {
-          reject(new Error(resp.error_description || resp.error))
-          return
-        }
-        saveTokenResponse(resp)
-        resolve(resp.access_token)
-      },
+    let listenerHandle = null
+    const cleanup = () => listenerHandle?.remove()
+
+    CapApp.addListener('appUrlOpen', async ({ url }) => {
+      if (!url.startsWith('com.budgeting.keuangan:')) return
+      cleanup()
+      try {
+        await Browser.close()
+      } catch {
+        // Ignore if already closed
+      }
+      const parsed = new URL(url)
+      const err = parsed.searchParams.get('error')
+      const code = parsed.searchParams.get('code')
+      if (err || !code) {
+        reject(new Error(err || 'Otorisasi Google dibatalkan.'))
+        return
+      }
+      try {
+        const tokenResp = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            client_id: clientId,
+            code,
+            code_verifier: verifier,
+            grant_type: 'authorization_code',
+            redirect_uri: ANDROID_REDIRECT_URI,
+          }),
+        })
+        const tokenData = await tokenResp.json()
+        if (!tokenResp.ok) throw new Error(tokenData.error_description || 'Gagal menukar token Google.')
+        saveTokenResponse(tokenData)
+        resolve(tokenData.access_token)
+      } catch (e) {
+        reject(e)
+      }
+    }).then((h) => {
+      listenerHandle = h
     })
-    client.requestAccessToken({ prompt: 'consent' })
+
+    Browser.open({ url: authUrl.toString() })
   })
 }
 
@@ -217,7 +184,7 @@ export async function ensureSpreadsheet() {
 
   // Search existing file in Drive
   const q = encodeURIComponent(
-    "name='Budgeting Keuangan - Data' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false"
+    "name='Kasanara - Data' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false"
   )
   const list = await googleFetch(`${DRIVE_API}?q=${q}&fields=files(id,name)`, token)
   if (list.files?.length > 0) {
@@ -230,7 +197,7 @@ export async function ensureSpreadsheet() {
   const created = await googleFetch(SHEETS_API, token, {
     method: 'POST',
     body: JSON.stringify({
-      properties: { title: 'Budgeting Keuangan - Data' },
+      properties: { title: 'Kasanara - Data' },
       sheets: Object.keys(SHEET_SCHEMAS).map((title) => ({ properties: { title } })),
     }),
   })
@@ -252,6 +219,14 @@ export async function ensureSpreadsheet() {
   return { spreadsheetId, token }
 }
 
+function parseSafeNumber(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0
+  const cleaned = String(val ?? '')
+    .replace(/[^\d.-]/g, '')
+  const num = Number(cleaned)
+  return Number.isFinite(num) ? num : 0
+}
+
 function rowToRecord(cols, row) {
   const obj = {}
   cols.forEach((col, i) => {
@@ -259,7 +234,7 @@ function rowToRecord(cols, row) {
     if (col === 'is_deleted') {
       obj[col] = val === true || val === 'true' || val === 'TRUE'
     } else if (['amount', 'initial_balance', 'current_balance', 'amount_limit'].includes(col)) {
-      obj[col] = Number(val || 0)
+      obj[col] = parseSafeNumber(val)
     } else {
       obj[col] = val === '' ? null : val
     }
@@ -295,6 +270,7 @@ export async function syncWithGoogleSheets() {
   let pushed = 0
   let pulled = 0
   const writeData = []
+  const trailingClearRanges = []
 
   const sheetNames = Object.keys(SHEET_SCHEMAS)
   for (let idx = 0; idx < sheetNames.length; idx++) {
@@ -339,21 +315,22 @@ export async function syncWithGoogleSheets() {
 
     const allRows = [cols, ...Array.from(mergedMap.values()).map((rec) => recordToRow(cols, rec))]
     writeData.push({ range: `${sheetName}!A1`, values: allRows })
+    if (remoteValues.length > allRows.length) {
+      trailingClearRanges.push(`${sheetName}!A${allRows.length + 1}:Z${remoteValues.length}`)
+    }
   }
 
-  // Clear and write merged sheets
-  await Promise.all(
-    sheetNames.map((s) =>
-      googleFetch(`${SHEETS_API}/${spreadsheetId}/values/${encodeURIComponent(`${s}!A1:Z`)}:clear`, token, {
-        method: 'POST',
-        body: '{}',
-      })
-    )
-  )
+  // Overwrite active rows first so mid-sync disconnects never leave the sheet empty
   await googleFetch(`${SHEETS_API}/${spreadsheetId}/values:batchUpdate`, token, {
     method: 'POST',
     body: JSON.stringify({ valueInputOption: 'RAW', data: writeData }),
   })
+  if (trailingClearRanges.length > 0) {
+    await googleFetch(`${SHEETS_API}/${spreadsheetId}/values:batchClear`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ranges: trailingClearRanges }),
+    })
+  }
 
   await recalculateLocalWalletBalances()
   return {
