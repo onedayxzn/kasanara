@@ -10,8 +10,10 @@ import {
   Wifi,
   WifiOff,
   Landmark,
+  Bell,
 } from 'lucide-vue-next'
 import { useBudgetingStore } from './stores/budgeting'
+import { resyncAllBillReminders } from './services/billNotificationService'
 
 const store = useBudgetingStore()
 const route = useRoute()
@@ -56,6 +58,7 @@ const syncBadge = computed(() => {
 onMounted(async () => {
   await store.initNetworkWatcher()
   await store.loadFromLocal()
+  await resyncAllBillReminders(store.bills)
   if (store.isOnline) {
     await store.syncNow()
   }
@@ -80,15 +83,31 @@ onMounted(async () => {
           </div>
         </div>
 
-        <button
-          @click="store.syncNow()"
-          class="inline-flex items-center gap-1.5 px-2.5 min-[360px]:px-3 py-1.5 rounded-lg text-[11px] min-[360px]:text-xs font-mono font-medium border-1.5 cursor-pointer transition active:translate-y-px shrink-0"
-          :class="syncBadge.cls"
-        >
-          <WifiOff v-if="syncBadge.offline" class="w-3.5 h-3.5" />
-          <Wifi v-else class="w-3.5 h-3.5" />
-          <span>{{ syncBadge.text }}</span>
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <router-link
+            to="/bills"
+            class="relative inline-flex items-center justify-center w-8 h-8 min-[360px]:w-9 min-[360px]:h-9 rounded-lg border-1.5 border-sumi bg-washi text-sumi hover:bg-ochre/20 transition"
+            title="Pengingat Tagihan"
+          >
+            <Bell class="w-4 h-4" />
+            <span
+              v-if="store.dueBillsCount > 0"
+              class="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 px-1 rounded-full bg-vermilion text-washi border border-sumi text-[10px] font-mono font-bold flex items-center justify-center"
+            >
+              {{ store.dueBillsCount }}
+            </span>
+          </router-link>
+
+          <button
+            @click="store.syncNow()"
+            class="inline-flex items-center gap-1.5 px-2.5 min-[360px]:px-3 py-1.5 rounded-lg text-[11px] min-[360px]:text-xs font-mono font-medium border-1.5 cursor-pointer transition active:translate-y-px shrink-0"
+            :class="syncBadge.cls"
+          >
+            <WifiOff v-if="syncBadge.offline" class="w-3.5 h-3.5" />
+            <Wifi v-else class="w-3.5 h-3.5" />
+            <span>{{ syncBadge.text }}</span>
+          </button>
+        </div>
       </div>
     </header>
 

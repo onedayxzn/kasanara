@@ -5,6 +5,7 @@ const routes = [
   { path: '/wallets', name: 'wallets', component: () => import('../views/WalletsView.vue') },
   { path: '/transactions', name: 'transactions', component: () => import('../views/TransactionsView.vue') },
   { path: '/budgets', name: 'budgets', component: () => import('../views/BudgetsView.vue') },
+  { path: '/bills', name: 'bills', component: () => import('../views/BillsView.vue') },
   { path: '/sheets', name: 'sheets', component: () => import('../views/GoogleSheetsSyncView.vue') },
 ]
 

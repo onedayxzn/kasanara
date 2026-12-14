@@ -11,7 +11,7 @@ import {
   CategoryScale,
   LinearScale,
 } from 'chart.js'
-import { Wallet, TrendingUp, TrendingDown, PieChart } from 'lucide-vue-next'
+import { Wallet, TrendingUp, TrendingDown, PieChart, Bell } from 'lucide-vue-next'
 import { useBudgetingStore } from '../stores/budgeting'
 import { formatCurrency } from '../utils/format'
 
@@ -22,6 +22,10 @@ const store = useBudgetingStore()
 const selectedWallet = ref('')
 const startDate = ref('')
 const endDate = ref('')
+
+const dueSoonBills = computed(() =>
+  store.upcomingBills.filter((b) => b.days_left <= 7).slice(0, 3)
+)
 
 const ukiyoChartPalette = ['#E85D35', '#003153', '#CC7722', '#2A4056', '#7A5C3E']
 
@@ -114,6 +118,32 @@ const barData = computed(() => ({
         <input v-model="startDate" type="date" aria-label="Tanggal Mulai" class="ukiyo-input font-mono text-xs min-[360px]:text-sm" />
         <input v-model="endDate" type="date" aria-label="Tanggal Selesai" class="ukiyo-input font-mono text-xs min-[360px]:text-sm" />
       </div>
+    </div>
+
+    <!-- Due Bills Banner -->
+    <div
+      v-if="dueSoonBills.length"
+      class="ukiyo-card p-4 border-2 border-sumi bg-ochre/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div class="flex items-start gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-vermilion text-washi border border-sumi flex items-center justify-center shrink-0">
+          <Bell class="w-4 h-4" />
+        </div>
+        <div class="min-w-0">
+          <p class="text-sm font-bold text-sumi">
+            {{ dueSoonBills.length }} Tagihan Segera Jatuh Tempo
+          </p>
+          <p class="text-xs font-mono text-indigo-ink truncate">
+            {{ dueSoonBills.map((b) => `${b.title} (${b.days_left < 0 ? 'Telat' : b.days_left === 0 ? 'Hari ini' : `H-${b.days_left}`})`).join(' • ') }}
+          </p>
+        </div>
+      </div>
+      <router-link
+        to="/bills"
+        class="ukiyo-btn px-3 py-1.5 bg-prussian text-washi text-xs text-center shrink-0"
+      >
+        Lihat &amp; Bayar
+      </router-link>
     </div>
 
     <!-- Asymmetric Summary Panel (No 3-equal-columns) -->
