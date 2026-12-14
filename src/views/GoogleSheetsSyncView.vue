@@ -107,9 +107,9 @@ onMounted(loadConfig)
 
 <template>
   <div class="space-y-6 animate-ukiyo-enter">
-    <div class="border-b-2 border-[#0D0D15] pb-4">
-      <h2 class="text-2xl font-bold text-[#0D0D15]">Integrasi Google Sheets &amp; Backup</h2>
-      <p class="text-sm text-[#2A4056]">
+    <div class="border-b-2 border-sumi pb-4">
+      <h2 class="text-2xl font-bold text-sumi">Integrasi Google Sheets &amp; Backup</h2>
+      <p class="text-sm text-indigo-ink">
         Hubungkan akun Google Anda — aplikasi otomatis membuat 1 Spreadsheet di Google Drive dengan 4 tab dan menyinkronkan data 2 arah.
       </p>
     </div>
@@ -117,11 +117,11 @@ onMounted(loadConfig)
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div class="lg:col-span-7 space-y-5">
         <div class="ukiyo-card p-6 space-y-4">
-          <div class="flex items-center justify-between pb-3 border-b border-[#2A4056]/30">
-            <span class="text-sm font-semibold text-[#0D0D15]">Status Koneksi Google</span>
+          <div class="flex items-center justify-between pb-3 border-b border-indigo-ink/30">
+            <span class="text-sm font-semibold text-sumi">Status Koneksi Google</span>
             <span
-              class="px-3 py-1 rounded-md text-xs font-mono font-semibold border border-[#0D0D15]"
-              :class="connected ? 'bg-[#003153] text-[#F0E3CE]' : 'bg-[#E6D6BC] text-[#2A4056]'"
+              class="px-3 py-1 rounded-md text-xs font-mono font-semibold border border-sumi"
+              :class="connected ? 'bg-prussian text-washi' : 'bg-[#E6D6BC] text-indigo-ink'"
             >
               {{ connected ? 'Terhubung' : 'Mode Lokal Saja' }}
             </span>
@@ -129,7 +129,7 @@ onMounted(loadConfig)
 
           <div class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-[#0D0D15] mb-1">Google OAuth Client ID</label>
+              <label class="block text-sm font-medium text-sumi mb-1">Google OAuth Client ID</label>
               <input
                 v-model="clientId"
                 class="ukiyo-input font-mono text-xs"
@@ -137,10 +137,10 @@ onMounted(loadConfig)
               />
             </div>
 
-            <div v-if="spreadsheetId" class="p-3 rounded-lg bg-[#F0E3CE] border border-[#0D0D15] flex items-center justify-between gap-2">
+            <div v-if="spreadsheetId" class="p-3 rounded-lg bg-washi border border-sumi flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <p class="text-xs font-semibold text-[#0D0D15]">Spreadsheet ID Aktif</p>
-                <p class="text-xs font-mono text-[#2A4056] truncate">{{ spreadsheetId }}</p>
+                <p class="text-xs font-semibold text-sumi">Spreadsheet ID Aktif</p>
+                <p class="text-xs font-mono text-indigo-ink truncate">{{ spreadsheetId }}</p>
               </div>
               <a
                 :href="`https://docs.google.com/spreadsheets/d/${spreadsheetId}`"
@@ -153,8 +153,8 @@ onMounted(loadConfig)
               </a>
             </div>
 
-            <label class="flex items-center gap-2.5 text-sm text-[#0D0D15] cursor-pointer">
-              <input v-model="autoSync" @change="saveSettings" type="checkbox" class="w-4 h-4 accent-[#E85D35]" />
+            <label class="flex items-center gap-2.5 text-sm text-sumi cursor-pointer">
+              <input v-model="autoSync" @change="saveSettings" type="checkbox" class="w-4 h-4 accent-vermilion" />
               <span>Otomatis sinkronkan 2-arah ke Google Sheets saat online</span>
             </label>
 
@@ -196,7 +196,7 @@ onMounted(loadConfig)
             :disabled="busy"
             class="ukiyo-btn-secondary flex items-center justify-center gap-2 text-sm disabled:opacity-40"
           >
-            <Download class="w-4 h-4 text-[#0D0D15]" />
+            <Download class="w-4 h-4 text-sumi" />
             <span>Export Backup JSON</span>
           </button>
 
@@ -205,7 +205,7 @@ onMounted(loadConfig)
             :disabled="busy"
             class="ukiyo-btn-secondary flex items-center justify-center gap-2 text-sm disabled:opacity-40"
           >
-            <Upload class="w-4 h-4 text-[#003153]" />
+            <Upload class="w-4 h-4 text-prussian" />
             <span>Import Restore JSON</span>
           </button>
           <input ref="fileInput" type="file" accept=".json,application/json" class="hidden" @change="handleImportFile" />
@@ -213,14 +213,14 @@ onMounted(loadConfig)
 
         <p
           v-if="feedback || (store.syncState === 'error' && store.lastSyncMessage)"
-          class="text-sm font-mono p-3.5 rounded-lg bg-[#003153] text-[#F0E3CE] border-2 border-[#0D0D15]"
+          class="text-sm font-mono p-3.5 rounded-lg bg-prussian text-washi border-2 border-sumi"
         >
           {{ feedback || store.lastSyncMessage }}
         </p>
       </div>
 
-      <aside class="lg:col-span-5 bg-[#003153] text-[#F0E3CE] border-2 border-[#0D0D15] rounded-lg p-6 shadow-[4px_4px_0px_#0D0D15] space-y-3">
-        <p class="text-[11px] font-mono uppercase tracking-widest text-[#CC7722]">
+      <aside class="lg:col-span-5 bg-prussian text-washi border-2 border-sumi rounded-lg p-6 shadow-[4px_4px_0px_#0D0D15] space-y-3">
+        <p class="text-[11px] font-mono uppercase tracking-widest text-ochre">
           Struktur 1 Google Spreadsheet
         </p>
         <h3 class="text-base font-bold">4 Tab Otomatis (2-Way Sync)</h3>
@@ -233,10 +233,10 @@ onMounted(loadConfig)
               ['Transactions', 'id, transaction_type, amount, date, description, wallet, target_wallet'],
             ]"
             :key="tabName"
-            class="px-3 py-2 rounded-md bg-[#2A4056] border border-[#0D0D15]"
+            class="px-3 py-2 rounded-md bg-indigo-ink border border-sumi"
           >
             <p class="text-xs font-semibold">Tab: {{ tabName }}</p>
-            <p class="text-[11px] font-mono text-[#F0E3CE]/80">{{ cols }}</p>
+            <p class="text-[11px] font-mono text-washi/80">{{ cols }}</p>
           </div>
         </div>
       </aside>

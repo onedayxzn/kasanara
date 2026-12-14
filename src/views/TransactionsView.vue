@@ -100,10 +100,10 @@ async function submitTx() {
 
 <template>
   <div class="space-y-6 animate-ukiyo-enter">
-    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#0D0D15] pb-4">
+    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-sumi pb-4">
       <div>
-        <h2 class="text-2xl font-bold text-[#0D0D15]">Buku Transaksi</h2>
-        <p class="text-sm text-[#2A4056]">Catat pemasukan, pengeluaran, dan transfer (mendukung mode offline)</p>
+        <h2 class="text-2xl font-bold text-sumi">Buku Transaksi</h2>
+        <p class="text-sm text-indigo-ink">Catat pemasukan, pengeluaran, dan transfer (mendukung mode offline)</p>
       </div>
 
       <button
@@ -140,9 +140,9 @@ async function submitTx() {
 
     <!-- Empty State -->
     <div v-if="filteredList.length === 0" class="ukiyo-card p-10 text-center space-y-3">
-      <ArrowLeftRight class="w-10 h-10 text-[#2A4056] mx-auto" />
-      <h3 class="text-base font-bold text-[#0D0D15]">Belum Ada Transaksi</h3>
-      <p class="text-sm text-[#2A4056] max-w-md mx-auto">
+      <ArrowLeftRight class="w-10 h-10 text-indigo-ink mx-auto" />
+      <h3 class="text-base font-bold text-sumi">Belum Ada Transaksi</h3>
+      <p class="text-sm text-indigo-ink max-w-md mx-auto">
         Mulai catat pemasukan, pengeluaran, atau transfer antar-dompet. Semua catatan tersimpan otomatis saat offline.
       </p>
       <button
@@ -164,10 +164,10 @@ async function submitTx() {
           class="ukiyo-card p-3.5 flex items-center justify-between gap-2"
         >
           <div class="min-w-0">
-            <p class="font-bold text-sm text-[#0D0D15] truncate">
+            <p class="font-bold text-sm text-sumi truncate">
               {{ tx.description || tx.transaction_type }}
             </p>
-            <p class="text-[11px] font-mono text-[#2A4056] truncate">
+            <p class="text-[11px] font-mono text-indigo-ink truncate">
               {{ tx.date }} •
               {{ tx.transaction_type === 'transfer' ? `${walletName(tx.wallet)} → ${walletName(tx.target_wallet)}` : walletName(tx.wallet) }}
             </p>
@@ -177,19 +177,19 @@ async function submitTx() {
               class="font-mono text-xs min-[360px]:text-sm font-semibold tabular-nums"
               :class="
                 tx.transaction_type === 'income'
-                  ? 'text-[#003153]'
+                  ? 'text-prussian'
                   : tx.transaction_type === 'expense'
-                  ? 'text-[#E85D35]'
-                  : 'text-[#CC7722]'
+                  ? 'text-vermilion'
+                  : 'text-ochre'
               "
             >
               {{ tx.transaction_type === 'income' ? '+' : tx.transaction_type === 'expense' ? '-' : '' }}
               {{ formatCurrency(tx.amount) }}
             </span>
-            <button @click="openEditModal(tx)" class="p-1 text-[#2A4056] hover:text-[#003153]" title="Edit">
+            <button @click="openEditModal(tx)" class="p-1 text-indigo-ink hover:text-prussian" title="Edit">
               <Edit2 class="w-3.5 h-3.5" />
             </button>
-            <button @click="store.deleteTransaction(tx.id)" class="p-1 text-[#2A4056] hover:text-[#E85D35]" title="Hapus">
+            <button @click="store.deleteTransaction(tx.id)" class="p-1 text-indigo-ink hover:text-vermilion" title="Hapus">
               <Trash2 class="w-3.5 h-3.5" />
             </button>
           </div>
@@ -200,7 +200,7 @@ async function submitTx() {
       <div class="hidden md:block ukiyo-card overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
-            <thead class="bg-[#003153] text-[#F0E3CE] text-xs uppercase tracking-wider border-b-2 border-[#0D0D15]">
+            <thead class="bg-prussian text-washi text-xs uppercase tracking-wider border-b-2 border-sumi">
               <tr>
                 <th class="px-4 py-3.5">Tanggal</th>
                 <th class="px-4 py-3.5">Deskripsi</th>
@@ -210,29 +210,29 @@ async function submitTx() {
                 <th class="px-4 py-3.5 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-[#2A4056]/30">
+            <tbody class="divide-y divide-indigo-ink/30">
               <tr v-for="tx in filteredList" :key="tx.id" class="hover:bg-[#E6D6BC]/50 transition-colors">
-                <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-[#2A4056]">{{ tx.date }}</td>
-                <td class="px-4 py-3 font-semibold text-[#0D0D15]">
+                <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-indigo-ink">{{ tx.date }}</td>
+                <td class="px-4 py-3 font-semibold text-sumi">
                   {{ tx.description || tx.transaction_type }}
                 </td>
-                <td class="px-4 py-3 text-[#2A4056]">
+                <td class="px-4 py-3 text-indigo-ink">
                   <span v-if="tx.transaction_type === 'transfer'">
                     {{ walletName(tx.wallet) }} → {{ walletName(tx.target_wallet) }}
                   </span>
                   <span v-else>{{ walletName(tx.wallet) }}</span>
                 </td>
-                <td class="px-4 py-3 text-[#2A4056]">
+                <td class="px-4 py-3 text-indigo-ink">
                   {{ tx.transaction_type === 'transfer' ? 'Transfer' : categoryName(tx.category) }}
                 </td>
                 <td
                   class="px-4 py-3 text-right font-mono font-semibold whitespace-nowrap tabular-nums"
                   :class="
                     tx.transaction_type === 'income'
-                      ? 'text-[#003153]'
+                      ? 'text-prussian'
                       : tx.transaction_type === 'expense'
-                      ? 'text-[#E85D35]'
-                      : 'text-[#CC7722]'
+                      ? 'text-vermilion'
+                      : 'text-ochre'
                   "
                 >
                   {{ tx.transaction_type === 'income' ? '+' : tx.transaction_type === 'expense' ? '-' : '' }}
@@ -241,14 +241,14 @@ async function submitTx() {
                 <td class="px-4 py-3 text-center whitespace-nowrap">
                   <button
                     @click="openEditModal(tx)"
-                    class="p-1.5 text-[#2A4056] hover:text-[#003153] cursor-pointer"
+                    class="p-1.5 text-indigo-ink hover:text-prussian cursor-pointer"
                     title="Edit"
                   >
                     <Edit2 class="w-4 h-4" />
                   </button>
                   <button
                     @click="store.deleteTransaction(tx.id)"
-                    class="p-1.5 text-[#2A4056] hover:text-[#E85D35] cursor-pointer"
+                    class="p-1.5 text-indigo-ink hover:text-vermilion cursor-pointer"
                     title="Hapus"
                   >
                     <Trash2 class="w-4 h-4" />
@@ -262,12 +262,12 @@ async function submitTx() {
     </div>
 
     <!-- Modal (overlay z-200, modal z-300) -->
-    <div v-if="showModal" class="fixed inset-0 bg-[#0D0D15]/60 flex items-center justify-center p-4 z-[200]">
-      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-[300]">
-        <h3 class="text-lg font-bold text-[#0D0D15]">{{ editingId ? 'Edit Transaksi' : 'Catat Transaksi' }}</h3>
+    <div v-if="showModal" class="fixed inset-0 bg-sumi/60 flex items-center justify-center p-4 z-200">
+      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-300">
+        <h3 class="text-lg font-bold text-sumi">{{ editingId ? 'Edit Transaksi' : 'Catat Transaksi' }}</h3>
         <form @submit.prevent="submitTx" class="space-y-3.5">
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Tipe</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Tipe</label>
             <select v-model="form.transaction_type" class="ukiyo-input">
               <option value="expense">Pengeluaran</option>
               <option value="income">Pendapatan</option>
@@ -275,13 +275,13 @@ async function submitTx() {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Dompet Sumber</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Dompet Sumber</label>
             <select v-model="form.wallet" required class="ukiyo-input">
               <option v-for="w in store.wallets" :key="w.id" :value="w.id">{{ w.name }}</option>
             </select>
           </div>
           <div v-if="form.transaction_type === 'transfer'">
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Dompet Tujuan</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Dompet Tujuan</label>
             <select v-model="form.target_wallet" required class="ukiyo-input">
               <option value="" disabled>Pilih dompet tujuan</option>
               <option v-for="w in store.wallets" :key="w.id" :value="w.id" :disabled="w.id === form.wallet">
@@ -290,7 +290,7 @@ async function submitTx() {
             </select>
           </div>
           <div v-if="form.transaction_type !== 'transfer'">
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Kategori</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Kategori</label>
             <select v-model="form.category" class="ukiyo-input">
               <option value="">Tanpa Kategori</option>
               <option v-for="c in store.categories" :key="c.id" :value="c.id">
@@ -299,7 +299,7 @@ async function submitTx() {
             </select>
           </div>
           <div v-if="form.transaction_type === 'expense' && store.budgets.length > 0">
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Anggaran (Opsional)</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Anggaran (Opsional)</label>
             <select v-model="form.budget" class="ukiyo-input">
               <option value="">Otomatis sesuai Kategori</option>
               <option v-for="b in store.budgets" :key="b.id" :value="b.id">
@@ -308,15 +308,15 @@ async function submitTx() {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Nominal</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Nominal</label>
             <input v-model.number="form.amount" type="number" min="1" required class="ukiyo-input font-mono" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Tanggal</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Tanggal</label>
             <input v-model="form.date" type="date" required class="ukiyo-input font-mono" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Deskripsi</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Deskripsi</label>
             <input v-model="form.description" class="ukiyo-input" placeholder="Contoh: Makan siang" />
           </div>
           <div class="flex justify-end gap-2 pt-2">

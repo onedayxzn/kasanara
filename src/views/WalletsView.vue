@@ -63,10 +63,10 @@ async function submitTransfer() {
 
 <template>
   <div class="space-y-6 animate-ukiyo-enter">
-    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#0D0D15] pb-4">
+    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-sumi pb-4">
       <div>
-        <h2 class="text-2xl font-bold text-[#0D0D15]">Multi-Wallet</h2>
-        <p class="text-sm text-[#2A4056]">Kelola sumber dana dan mutasi transfer antar-dompet</p>
+        <h2 class="text-2xl font-bold text-sumi">Multi-Wallet</h2>
+        <p class="text-sm text-indigo-ink">Kelola sumber dana dan mutasi transfer antar-dompet</p>
       </div>
       <div class="flex gap-2.5">
         <button
@@ -89,9 +89,9 @@ async function submitTransfer() {
 
     <!-- Empty State -->
     <div v-if="store.wallets.length === 0" class="ukiyo-card p-10 text-center space-y-3">
-      <Wallet class="w-10 h-10 text-[#2A4056] mx-auto" />
-      <h3 class="text-base font-bold text-[#0D0D15]">Belum Ada Dompet</h3>
-      <p class="text-sm text-[#2A4056] max-w-md mx-auto">
+      <Wallet class="w-10 h-10 text-indigo-ink mx-auto" />
+      <h3 class="text-base font-bold text-sumi">Belum Ada Dompet</h3>
+      <p class="text-sm text-indigo-ink max-w-md mx-auto">
         Tambahkan rekening bank, dompet tunai, atau e-wallet untuk mulai mencatat saldo dan transaksi.
       </p>
       <button @click="openNewWallet" class="ukiyo-btn-primary text-sm inline-flex items-center gap-1.5">
@@ -109,40 +109,40 @@ async function submitTransfer() {
       >
         <div>
           <div class="flex justify-between items-start">
-            <span class="px-2.5 py-0.5 rounded text-[11px] font-mono font-medium bg-[#003153] text-[#F0E3CE] border border-[#0D0D15] uppercase">
+            <span class="px-2.5 py-0.5 rounded text-[11px] font-mono font-medium bg-prussian text-washi border border-sumi uppercase">
               {{ w.wallet_type }}
             </span>
             <div class="flex gap-1">
-              <button @click="openEditWallet(w)" class="p-1.5 text-[#2A4056] hover:text-[#E85D35] cursor-pointer">
+              <button @click="openEditWallet(w)" class="p-1.5 text-indigo-ink hover:text-vermilion cursor-pointer">
                 <Edit2 class="w-4 h-4" />
               </button>
-              <button @click="store.deleteWallet(w.id)" class="p-1.5 text-[#2A4056] hover:text-[#E85D35] cursor-pointer">
+              <button @click="store.deleteWallet(w.id)" class="p-1.5 text-indigo-ink hover:text-vermilion cursor-pointer">
                 <Trash2 class="w-4 h-4" />
               </button>
             </div>
           </div>
-          <h3 class="text-lg font-bold text-[#0D0D15] mt-3">{{ w.name }}</h3>
-          <p class="text-xs font-mono text-[#2A4056] mt-0.5 tabular-nums">
+          <h3 class="text-lg font-bold text-sumi mt-3">{{ w.name }}</h3>
+          <p class="text-xs font-mono text-indigo-ink mt-0.5 tabular-nums">
             Saldo Awal: {{ formatCurrency(w.initial_balance, w.currency || 'IDR') }}
           </p>
         </div>
-        <p class="text-2xl font-mono font-semibold text-[#003153] mt-4 tabular-nums">
+        <p class="text-2xl font-mono font-semibold text-prussian mt-4 tabular-nums">
           {{ formatCurrency(w.current_balance, w.currency || 'IDR') }}
         </p>
       </div>
     </div>
 
     <!-- Modal Tambah/Edit Dompet (overlay z-200, modal z-300) -->
-    <div v-if="showWalletModal" class="fixed inset-0 bg-[#0D0D15]/60 flex items-center justify-center p-4 z-[200]">
-      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-[300]">
-        <h3 class="text-lg font-bold text-[#0D0D15]">{{ editingId ? 'Edit Dompet' : 'Tambah Dompet' }}</h3>
+    <div v-if="showWalletModal" class="fixed inset-0 bg-sumi/60 flex items-center justify-center p-4 z-200">
+      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-300">
+        <h3 class="text-lg font-bold text-sumi">{{ editingId ? 'Edit Dompet' : 'Tambah Dompet' }}</h3>
         <form @submit.prevent="submitWallet" class="space-y-3.5">
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Nama Dompet</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Nama Dompet</label>
             <input v-model="walletForm.name" required class="ukiyo-input" placeholder="misal: BCA Utama / GoPay" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Tipe</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Tipe</label>
             <select v-model="walletForm.wallet_type" class="ukiyo-input">
               <option value="bank">Rekening Bank</option>
               <option value="cash">Dompet Tunai</option>
@@ -152,7 +152,7 @@ async function submitTransfer() {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Saldo Awal</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Saldo Awal</label>
             <input v-model.number="walletForm.initial_balance" type="number" min="0" step="1000" class="ukiyo-input font-mono" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
@@ -164,12 +164,12 @@ async function submitTransfer() {
     </div>
 
     <!-- Modal Transfer Antar-Dompet -->
-    <div v-if="showTransferModal" class="fixed inset-0 bg-[#0D0D15]/60 flex items-center justify-center p-4 z-[200]">
-      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-[300]">
-        <h3 class="text-lg font-bold text-[#0D0D15]">Transfer Antar-Dompet</h3>
+    <div v-if="showTransferModal" class="fixed inset-0 bg-sumi/60 flex items-center justify-center p-4 z-200">
+      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-300">
+        <h3 class="text-lg font-bold text-sumi">Transfer Antar-Dompet</h3>
         <form @submit.prevent="submitTransfer" class="space-y-3.5">
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Dari Dompet</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Dari Dompet</label>
             <select v-model="transferForm.wallet" required class="ukiyo-input">
               <option value="" disabled>Pilih dompet sumber</option>
               <option v-for="w in store.wallets" :key="w.id" :value="w.id">
@@ -178,7 +178,7 @@ async function submitTransfer() {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Ke Dompet Tujuan</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Ke Dompet Tujuan</label>
             <select v-model="transferForm.target_wallet" required class="ukiyo-input">
               <option value="" disabled>Pilih dompet tujuan</option>
               <option v-for="w in store.wallets" :key="w.id" :value="w.id" :disabled="w.id === transferForm.wallet">
@@ -187,15 +187,15 @@ async function submitTransfer() {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Nominal</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Nominal</label>
             <input v-model.number="transferForm.amount" type="number" min="1" required class="ukiyo-input font-mono" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Tanggal</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Tanggal</label>
             <input v-model="transferForm.date" type="date" required class="ukiyo-input font-mono" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Catatan</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Catatan</label>
             <input v-model="transferForm.description" class="ukiyo-input" />
           </div>
           <div class="flex justify-end gap-2 pt-2">

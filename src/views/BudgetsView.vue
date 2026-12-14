@@ -69,10 +69,10 @@ async function submitBudget() {
 
 <template>
   <div class="space-y-6 animate-ukiyo-enter">
-    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[#0D0D15] pb-4">
+    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-sumi pb-4">
       <div>
-        <h2 class="text-2xl font-bold text-[#0D0D15]">Kategori &amp; Multi-Anggaran</h2>
-        <p class="text-sm text-[#2A4056]">Atur batas anggaran per dompet atau lintas semua dompet</p>
+        <h2 class="text-2xl font-bold text-sumi">Kategori &amp; Multi-Anggaran</h2>
+        <p class="text-sm text-indigo-ink">Atur batas anggaran per dompet atau lintas semua dompet</p>
       </div>
       <div class="flex gap-2.5">
         <button
@@ -95,20 +95,20 @@ async function submitBudget() {
 
     <!-- Categories -->
     <div class="ukiyo-card p-6">
-      <h3 class="text-base font-bold text-[#0D0D15] mb-3">Daftar Kategori</h3>
-      <div v-if="store.categories.length === 0" class="text-sm text-[#2A4056]">
+      <h3 class="text-base font-bold text-sumi mb-3">Daftar Kategori</h3>
+      <div v-if="store.categories.length === 0" class="text-sm text-indigo-ink">
         Belum ada kategori. Tambahkan kategori terlebih dahulu sebelum membuat anggaran.
       </div>
       <div v-else class="flex flex-wrap gap-2.5">
         <div
           v-for="c in store.categories"
           :key="c.id"
-          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#0D0D15] bg-[#F0E3CE] text-sm"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-sumi bg-washi text-sm"
         >
-          <span class="w-3 h-3 rounded-sm border border-[#0D0D15]" :style="{ backgroundColor: c.color }" />
-          <span class="font-semibold text-[#0D0D15]">{{ c.name }}</span>
-          <span class="text-xs font-mono text-[#2A4056]">({{ c.category_type }})</span>
-          <button @click="store.deleteCategory(c.id)" class="text-[#2A4056] hover:text-[#E85D35] cursor-pointer">
+          <span class="w-3 h-3 rounded-sm border border-sumi" :style="{ backgroundColor: c.color }" />
+          <span class="font-semibold text-sumi">{{ c.name }}</span>
+          <span class="text-xs font-mono text-indigo-ink">({{ c.category_type }})</span>
+          <button @click="store.deleteCategory(c.id)" class="text-indigo-ink hover:text-vermilion cursor-pointer">
             <Trash2 class="w-3.5 h-3.5" />
           </button>
         </div>
@@ -117,9 +117,9 @@ async function submitBudget() {
 
     <!-- Budgets Empty State -->
     <div v-if="store.budgetProgressList.length === 0" class="ukiyo-card p-10 text-center space-y-3">
-      <PieChart class="w-10 h-10 text-[#2A4056] mx-auto" />
-      <h3 class="text-base font-bold text-[#0D0D15]">Belum Ada Anggaran</h3>
-      <p class="text-sm text-[#2A4056] max-w-md mx-auto">
+      <PieChart class="w-10 h-10 text-indigo-ink mx-auto" />
+      <h3 class="text-base font-bold text-sumi">Belum Ada Anggaran</h3>
+      <p class="text-sm text-indigo-ink max-w-md mx-auto">
         Buat batas anggaran bulanan atau tahunan untuk mengontrol pengeluaran pada dompet tertentu maupun seluruh dompet.
       </p>
       <button
@@ -141,39 +141,39 @@ async function submitBudget() {
       >
         <div class="flex justify-between items-start">
           <div>
-            <h3 class="font-bold text-[#0D0D15] text-base">{{ b.name }}</h3>
-            <p class="text-xs font-mono text-[#2A4056] mt-0.5">
+            <h3 class="font-bold text-sumi text-base">{{ b.name }}</h3>
+            <p class="text-xs font-mono text-indigo-ink mt-0.5">
               {{ b.category_name }} • {{ b.wallet_name }} • {{ b.start_date }} s/d {{ b.end_date }}
             </p>
           </div>
           <div class="flex gap-1">
-            <button @click="openEditBudget(b)" class="p-1 text-[#2A4056] hover:text-[#003153] cursor-pointer" title="Edit">
+            <button @click="openEditBudget(b)" class="p-1 text-indigo-ink hover:text-prussian cursor-pointer" title="Edit">
               <Edit2 class="w-4 h-4" />
             </button>
-            <button @click="store.deleteBudget(b.id)" class="p-1 text-[#2A4056] hover:text-[#E85D35] cursor-pointer" title="Hapus">
+            <button @click="store.deleteBudget(b.id)" class="p-1 text-indigo-ink hover:text-vermilion cursor-pointer" title="Hapus">
               <Trash2 class="w-4 h-4" />
             </button>
           </div>
         </div>
 
         <div class="flex flex-wrap justify-between gap-2 text-xs font-mono tabular-nums">
-          <span class="text-[#2A4056]">Terpakai: <b class="text-[#0D0D15]">{{ formatCurrency(b.spent_amount) }}</b></span>
-          <span :class="b.remaining_amount < 0 ? 'text-[#E85D35]' : 'text-[#003153]'">
+          <span class="text-indigo-ink">Terpakai: <b class="text-sumi">{{ formatCurrency(b.spent_amount) }}</b></span>
+          <span :class="b.remaining_amount < 0 ? 'text-vermilion' : 'text-prussian'">
             {{ b.remaining_amount < 0 ? 'Melebihi' : 'Sisa' }}:
             <b>{{ formatCurrency(Math.abs(b.remaining_amount)) }}</b>
           </span>
-          <span class="text-[#2A4056]">Batas: <b class="text-[#0D0D15]">{{ formatCurrency(b.amount_limit) }}</b></span>
+          <span class="text-indigo-ink">Batas: <b class="text-sumi">{{ formatCurrency(b.amount_limit) }}</b></span>
         </div>
 
-        <div class="w-full h-3 bg-[#E6D6BC] border border-[#0D0D15] rounded-md overflow-hidden">
+        <div class="w-full h-3 bg-[#E6D6BC] border border-sumi rounded-md overflow-hidden">
           <div
             class="h-full transition-all duration-300"
             :class="
               b.usage_percentage >= 90
-                ? 'bg-[#E85D35]'
+                ? 'bg-vermilion'
                 : b.usage_percentage >= 70
-                ? 'bg-[#CC7722]'
-                : 'bg-[#003153]'
+                ? 'bg-ochre'
+                : 'bg-prussian'
             "
             :style="{ width: `${b.usage_percentage}%` }"
           />
@@ -182,24 +182,24 @@ async function submitBudget() {
     </div>
 
     <!-- Modal Kategori -->
-    <div v-if="showCatModal" class="fixed inset-0 bg-[#0D0D15]/60 flex items-center justify-center p-4 z-[200]">
-      <div class="ukiyo-card p-6 w-full max-w-sm space-y-4 z-[300]">
-        <h3 class="text-lg font-bold text-[#0D0D15]">Tambah Kategori</h3>
+    <div v-if="showCatModal" class="fixed inset-0 bg-sumi/60 flex items-center justify-center p-4 z-200">
+      <div class="ukiyo-card p-6 w-full max-w-sm space-y-4 z-300">
+        <h3 class="text-lg font-bold text-sumi">Tambah Kategori</h3>
         <form @submit.prevent="submitCat" class="space-y-3.5">
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Nama Kategori</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Nama Kategori</label>
             <input v-model="catForm.name" required class="ukiyo-input" placeholder="Makanan / Transport / Gaji" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Tipe</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Tipe</label>
             <select v-model="catForm.category_type" class="ukiyo-input">
               <option value="expense">Pengeluaran</option>
               <option value="income">Pendapatan</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Warna Grafik</label>
-            <input v-model="catForm.color" type="color" class="w-full h-10 rounded-lg border border-[#0D0D15] bg-[#FBF6EC] cursor-pointer" />
+            <label class="block text-sm font-medium text-sumi mb-1">Warna Grafik</label>
+            <input v-model="catForm.color" type="color" class="w-full h-10 rounded-lg border border-sumi bg-[#FBF6EC] cursor-pointer" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="showCatModal = false" class="ukiyo-btn-secondary text-sm">Batal</button>
@@ -210,39 +210,39 @@ async function submitBudget() {
     </div>
 
     <!-- Modal Anggaran -->
-    <div v-if="showBudgetModal" class="fixed inset-0 bg-[#0D0D15]/60 flex items-center justify-center p-4 z-[200]">
-      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-[300]">
-        <h3 class="text-lg font-bold text-[#0D0D15]">{{ editingBudgetId ? 'Edit Anggaran' : 'Tambah Anggaran' }}</h3>
+    <div v-if="showBudgetModal" class="fixed inset-0 bg-sumi/60 flex items-center justify-center p-4 z-200">
+      <div class="ukiyo-card p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto space-y-4 z-300">
+        <h3 class="text-lg font-bold text-sumi">{{ editingBudgetId ? 'Edit Anggaran' : 'Tambah Anggaran' }}</h3>
         <form @submit.prevent="submitBudget" class="space-y-3.5">
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Nama Anggaran</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Nama Anggaran</label>
             <input v-model="budgetForm.name" required class="ukiyo-input" placeholder="Anggaran Makan Desember" />
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Kategori</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Kategori</label>
             <select v-model="budgetForm.category" required class="ukiyo-input">
               <option value="" disabled>Pilih kategori</option>
               <option v-for="c in store.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Cakupan Dompet (Opsional)</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Cakupan Dompet (Opsional)</label>
             <select v-model="budgetForm.wallet" class="ukiyo-input">
               <option value="">Semua Dompet (Lintas Sumber)</option>
               <option v-for="w in store.wallets" :key="w.id" :value="w.id">{{ w.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-[#0D0D15] mb-1">Batas Anggaran</label>
+            <label class="block text-sm font-medium text-sumi mb-1">Batas Anggaran</label>
             <input v-model.number="budgetForm.amount_limit" type="number" min="1" required class="ukiyo-input font-mono" />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-sm font-medium text-[#0D0D15] mb-1">Mulai</label>
+              <label class="block text-sm font-medium text-sumi mb-1">Mulai</label>
               <input v-model="budgetForm.start_date" type="date" required class="ukiyo-input font-mono" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-[#0D0D15] mb-1">Selesai</label>
+              <label class="block text-sm font-medium text-sumi mb-1">Selesai</label>
               <input v-model="budgetForm.end_date" type="date" required class="ukiyo-input font-mono" />
             </div>
           </div>
