@@ -4,15 +4,28 @@
 
 ---
 
+## Download & Cara Install (Android)
+
+📥 **[Download Kasanara APK Terbaru (GitHub Releases)](https://github.com/onedayxzn/kasanara/releases/latest)**
+
+### Langkah Install di HP Android
+1. Buka link **[GitHub Releases](https://github.com/onedayxzn/kasanara/releases/latest)** di atas melalui browser HP Anda.
+2. Pada bagian **Assets**, ketuk file **`app-release.apk`** (atau **`kasanara.apk`**) untuk mengunduhnya.
+3. Setelah selesai, buka file APK tersebut dari notifikasi atau aplikasi *File Manager*.
+4. Jika muncul peringatan izin *"Install unknown apps"* / *"Izinkan dari sumber ini"*, aktifkan izin untuk browser/file manager Anda lalu kembali dan ketuk **Install**.
+5. Setelah terpasang, ketuk **Buka** dan Kasanara siap langsung digunakan tanpa perlu registrasi akun.
+
+---
+
 ## Tampilan Aplikasi
 
 | Dashboard (Home) | Multi-Wallet | Catat Transaksi |
 | :---: | :---: | :---: |
 | <img src="./docs/images/dashboard.png" alt="Dashboard Kasanara" width="220" /> | <img src="./docs/images/wallets.png" alt="Multi-Wallet Kasanara" width="220" /> | <img src="./docs/images/transactions.png" alt="Catat Transaksi Kasanara" width="220" /> |
 
-| Multi-Anggaran &amp; Sisa | Google Sheets &amp; Backup |
-| :---: | :---: |
-| <img src="./docs/images/budgets.png" alt="Multi-Anggaran Kasanara" width="220" /> | <img src="./docs/images/sheets.png" alt="Google Sheets Sync Kasanara" width="220" /> |
+| Multi-Anggaran &amp; Sisa | Pengingat Tagihan | Google Sheets &amp; Backup |
+| :---: | :---: | :---: |
+| <img src="./docs/images/budgets.png" alt="Multi-Anggaran Kasanara" width="220" /> | <img src="./docs/images/bills.png" alt="Pengingat Tagihan Kasanara" width="220" /> | <img src="./docs/images/sheets.png" alt="Google Sheets Sync Kasanara" width="220" /> |
 
 ---
 
@@ -20,8 +33,8 @@
 
 - **Langsung Pakai Tanpa Login**: Buka aplikasi dan langsung mulai mencatat — data tersimpan aman di perangkat dan 5 kategori awal (*Makanan*, *Transportasi*, *Utilitas*, *Belanja*, *Gaji*) langsung tersedia.
 - **Multi-Wallet & Transfer Antar-Dompet**: Kelola berbagai sumber dana (*Rekening Bank*, *Dompet Tunai*, *E-Wallet*, *Investasi*) serta catat pemindahan saldo antar-dompet secara otomatis.
-- **Pencatatan Transaksi Lengkap**: Catat *Pendapatan*, *Pengeluaran*, dan *Transfer*, lengkap dengan fitur **Edit**, **Hapus**, serta filter berdasarkan tipe, dompet, rentang tanggal, dan pencarian deskripsi.
-- **Multi-Anggaran & Sisa Anggaran**: Buat target anggaran untuk dompet tertentu maupun lintas semua dompet, lalu pantau jumlah terpakai, persentase, dan **sisa anggaran** yang masih dapat digunakan.
+- **Pencatatan Transaksi & Cetak Mutasi PDF**: Catat *Pendapatan*, *Pengeluaran*, dan *Transfer*, lengkap dengan fitur **Edit**, **Hapus**, filter berdasarkan tipe, dompet, rentang tanggal, pencarian deskripsi, serta **Simpan PDF Mutasi** yang dipisahkan per dompet dalam satu dokumen A4.
+- **Multi-Anggaran & Sisa Anggaran**: Buat target anggaran untuk lintas semua dompet maupun alokasi **banyak dompet dalam 1 kategori** (misal *Jajan* di *Cash*, *bluBCA*, dan *GoPay*), pantau total terpakai & **sisa anggaran**, serta dapatkan peringatan otomatis jika ada pengeluaran di luar dompet anggaran atau melebihi batas (dengan opsi menutup kekurangan dari budget lain).
 - **Pengingat Tagihan (*Bill Reminders*)**: Jadwalkan tagihan sekali bayar maupun berulang (*mingguan*, *bulanan*, *tahunan*), terima notifikasi lokal Android sebelum jatuh tempo (`Hari H`, `H-1`, `H-3`, atau `H-7`), dan bayar dalam 1 tap untuk otomatis mencatat transaksi pengeluaran serta memperpanjang jadwal tagihan berikutnya.
 - **Dashboard Grafik Real-Time**: Lihat total saldo seluruh dompet, perbandingan pemasukan vs pengeluaran, grafik pengeluaran per kategori, dan progres anggaran.
 - **Sinkronisasi 2 Arah Google Sheets**: Hubungkan akun Google Anda agar aplikasi otomatis membuat 1 Spreadsheet (`Kasanara - Data`) di Google Drive dengan 4 tab (`Wallets`, `Categories`, `Budgets`, `Transactions`) dan menyinkronkan data saat perangkat online.
@@ -40,29 +53,31 @@
 ### 2. Mencatat, Mengedit & Memfilter Transaksi
 1. Ketuk menu **Catat** di bilah navigasi bawah.
 2. Ketuk **Catat Transaksi**, pilih tipe (*Pengeluaran*, *Pendapatan*, atau *Transfer Antar-Dompet*), pilih dompet, kategori, nominal, tanggal, dan deskripsi.
-3. Gunakan bar filter di bagian atas untuk menyaring transaksi berdasarkan tipe, dompet, tanggal mulai–selesai, atau kata kunci deskripsi.
-4. Ketuk ikon **Edit** pada transaksi jika ingin mengubah nominal/catatan, atau ikon **Hapus** untuk menghapusnya (saldo dompet otomatis terhitung ulang).
+3. Jika mencatat **Pengeluaran** pada kategori yang memiliki anggaran, kolom **Anggaran (Opsional)** otomatis menyesuaikan dengan kategori dan dompet yang dipilih.
+4. Jika nominal pengeluaran melebihi sisa anggaran, akan muncul peringatan beserta opsi **Tambahkan kekurangan dari budget lain** untuk mencatat selisihnya ke budget cadangan tanpa mengurangi batas budget tersebut.
+5. Ketuk tombol **Mutasi** di pojok kanan atas untuk memfilter mutasi berdasarkan dompet, tipe, dan rentang tanggal, lalu ketuk **Simpan PDF** untuk menyimpan laporan mutasi per dompet.
+6. Gunakan bar pencarian & tombol **Filter** untuk menyaring transaksi, atau ketuk ikon **Edit** / **Hapus** pada transaksi (saldo dompet otomatis terhitung ulang).
 
 ### 3. Mengatur Kategori & Memantau Sisa Anggaran
 1. Ketuk menu **Budget** di bilah navigasi bawah.
 2. Ketuk **Kategori** jika ingin menambah kategori baru beserta warna grafiknya.
-3. Ketuk **Tambah Anggaran**, pilih kategori, cakupan dompet (*Semua Dompet* atau dompet tertentu), batas anggaran, dan periode tanggal.
-4. Pada setiap kartu anggaran dan di halaman **Home**, Anda dapat langsung melihat nominal **Terpakai**, **Sisa** yang masih bisa digunakan (atau **Melebihi** jika melewati batas), dan **Batas** anggaran.
+3. Ketuk **Tambah Anggaran**, pilih kategori, lalu pilih mode **Per Dompet (Banyak)** untuk membagi batas ke beberapa dompet sekaligus (atau **Semua Dompet** untuk 1 batas global), beserta periode tanggal.
+4. Pada setiap kartu kategori dan di halaman **Home**, Anda dapat langsung melihat total gabungan **Terpakai**, **Sisa** (atau **Melebihi**), **Batas** anggaran, rincian per dompet, tombol cepat **`+ Dompet`**, serta peringatan jika ada pengeluaran di luar dompet anggaran.
 
-### 4. Mengelola Pengingat Tagihan
-1. Ketuk ikon **Lonceng** di pojok kanan atas header (atau tombol **Lihat & Bayar** pada banner tagihan di halaman **Home**).
-2. Ketuk **Tambah Tagihan**, isi nama tagihan (misal: `Listrik PLN`, `Internet`, `Kos`), nominal, tanggal jatuh tempo, frekuensi (*Sekali Bayar*, *Mingguan*, *Bulanan*, *Tahunan*), serta waktu pengingat (`Hari H`, `H-1`, `H-3`, atau `H-7`).
+### 4. Mengelola Pengingat Tagihan & Pemberitahuan
+1. Buka menu **Budget** di bilah navigasi bawah lalu pilih sub-tab **Tagihan** (atau ketuk tombol **Bayar** pada banner tagihan di halaman **Home**).
+2. Ketuk **+ Tagihan**, isi nama tagihan (misal: `Listrik PLN`, `Internet`, `Kos`), nominal, tanggal jatuh tempo, frekuensi (*Sekali Bayar*, *Mingguan*, *Bulanan*, *Tahunan*), serta waktu pengingat (`Hari H`, `H-1`, `H-3`, atau `H-7`).
 3. Aplikasi akan menjadwalkan notifikasi lokal secara otomatis di perangkat Android pada pukul 09:00 sesuai jadwal pengingat Anda.
-4. Saat tagihan siap dibayar, ketuk **Bayar**, pilih dompet sumber, lalu konfirmasi — saldo dompet otomatis terpotong, transaksi tercatat di menu **Catat**, dan tanggal jatuh tempo tagihan berulang otomatis maju ke periode berikutnya.
+4. Saat tagihan siap dibayar, ketuk **Bayar**, pilih dompet sumber, lalu ketuk **Konfirmasi Bayar** — saldo dompet otomatis terpotong, transaksi tercatat di menu **Catat**, dan tanggal jatuh tempo tagihan berulang otomatis maju ke periode berikutnya.
+5. Ketuk ikon **Lonceng** di pojok kanan atas kapan saja untuk melihat dropdown **Pemberitahuan** terkait tagihan jatuh tempo dan peringatan anggaran.
 
 ### 5. Sinkronisasi ke Google Sheets (Opsional)
 1. Ketuk menu **Sheets** di bilah navigasi bawah.
-2. Masukkan **Google OAuth Client ID** lalu ketuk **Hubungkan Akun Google** dan pilih akun Google Anda.
-3. Aplikasi akan otomatis membuat Spreadsheet bernama **`Kasanara - Data`** di Google Drive Anda.
-4. Selama opsi **Otomatis sinkronkan 2-arah ke Google Sheets saat online** aktif, perubahan yang Anda buat saat offline akan otomatis dikirim ke Google Sheets begitu internet kembali terhubung.
-5. Jika Anda mengedit angka langsung di Google Sheets, ketuk **Sinkronkan 2 Arah Sekarang** (atau tombol status **Online & Synced** di pojok kanan atas) untuk menarik pembaruannya ke aplikasi.
+2. Ketuk **Hubungkan Akun Google**, pilih akun Google Anda, dan izinkan akses.
+3. Aplikasi akan otomatis membuat Spreadsheet bernama **`Kasanara - Data`** di Google Drive pribadi Anda.
+4. Kapan saja ingin menyinkronkan perubahan terbaru (dari HP ke Sheets atau sebaliknya), ketuk **Sinkronkan Sekarang**.
 
 ### 6. Backup & Restore Offline (Tanpa Google Sheets)
 Jika Anda memilih tidak menghubungkan akun Google:
-- Di menu **Sheets**, ketuk **Export Backup JSON** untuk menyimpan salinan seluruh data ke penyimpanan HP.
-- Sebelum atau sesudah menginstal ulang aplikasi, ketuk **Import Restore JSON** lalu pilih file `.json` cadangan Anda untuk memulihkan seluruh dompet, kategori, anggaran, transaksi, dan pengingat tagihan.
+- Di menu **Sheets**, ketuk **Export JSON** untuk menyimpan salinan seluruh data ke penyimpanan HP.
+- Sebelum atau sesudah menginstal ulang aplikasi, ketuk **Import JSON** lalu pilih file `.json` cadangan Anda untuk memulihkan seluruh dompet, kategori, anggaran, transaksi, dan pengingat tagihan.
