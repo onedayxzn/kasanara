@@ -1,0 +1,2 @@
+-keep class com.kasanara.app.data.backup.** { *; }
+-keepattributes *Annotation*
