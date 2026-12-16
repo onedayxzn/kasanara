@@ -1,8 +1,0 @@
-{
-  "appId": "com.budgeting.keuangan",
-  "appName": "Kasanara",
-  "webDir": "dist",
-  "server": {
-    "androidScheme": "http"
-  }
-}
