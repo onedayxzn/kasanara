@@ -1,0 +1,44 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer Washi Emblem Frame (Wallet / Ledger Silhouette) -->
+    <path
+        android:fillColor="#F0E3CE"
+        android:strokeColor="#0D0D15"
+        android:strokeWidth="2.5"
+        android:pathData="M30,32 L78,32 C81.3,32 84,34.7 84,38 L84,72 C84,75.3 81.3,78 78,78 L30,78 C26.7,78 24,75.3 24,72 L24,38 C24,34.7 26.7,32 30,32 Z" />
+
+    <!-- Top Roof / Nara Gate Accent Bar -->
+    <path
+        android:fillColor="#CC7722"
+        android:strokeColor="#0D0D15"
+        android:strokeWidth="2"
+        android:pathData="M21,34 L87,34 L83,26 L25,26 Z" />
+
+    <!-- Vermilion Hanko Seal / Wallet Clasp -->
+    <path
+        android:fillColor="#E85D35"
+        android:strokeColor="#0D0D15"
+        android:strokeWidth="2.2"
+        android:pathData="M44,44 L64,44 C66.2,44 68,45.8 68,48 L68,66 C68,68.2 66.2,70 64,70 L44,70 C41.8,70 40,68.2 40,66 L40,48 C40,45.8 41.8,44 44,44 Z" />
+
+    <!-- Geometric 'K' Monogram Inside Hanko Seal -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F0E3CE"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,49 L48,65 M60,49 L49,57 L60,65" />
+
+    <!-- Subtle Side Ledger Lines -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2A4056"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M29,48 L34,48 M29,56 L34,56 M29,64 L34,64 M74,48 L79,48 M74,56 L79,56 M74,64 L79,64" />
+</vector>

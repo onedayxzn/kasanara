@@ -1,0 +1,348 @@
+package com.kasanara.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kasanara.app.data.db.BillEntity
+import com.kasanara.app.ui.KasanaraViewModel
+import com.kasanara.app.ui.components.UkiyoButton
+import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoDateField
+import com.kasanara.app.ui.components.UkiyoDropdownField
+import com.kasanara.app.ui.components.formatIdr
+import com.kasanara.app.ui.components.todayIso
+import com.kasanara.app.ui.theme.IndigoInk
+import com.kasanara.app.ui.theme.Ochre
+import com.kasanara.app.ui.theme.Prussian
+import com.kasanara.app.ui.theme.Sumi
+import com.kasanara.app.ui.theme.Vermilion
+import com.kasanara.app.ui.theme.Washi
+import com.kasanara.app.ui.theme.WashiLight
+import kotlin.math.abs
+
+@Composable
+fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Unit) {
+    val bills by vm.bills.collectAsStateWithLifecycle()
+    val upcomingBills by vm.upcomingBills.collectAsStateWithLifecycle()
+    val dueCount by vm.dueBillsCount.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+
+    var activeTab by remember { mutableStateOf("unpaid") }
+    val paidBills = remember(bills) { bills.filter { it.isPaid } }
+    val totalUnpaid = remember(upcomingBills) { upcomingBills.sumOf { it.bill.amount } }
+
+    var showDialog by remember { mutableStateOf(false) }
+    var editingBill by remember { mutableStateOf<BillEntity?>(null) }
+    var bTitle by remember { mutableStateOf("") }
+    var bAmount by remember { mutableStateOf("") }
+    var bDue by remember { mutableStateOf(todayIso()) }
+    var bFreq by remember { mutableStateOf("monthly") }
+    var bRemind by remember { mutableIntStateOf(1) }
+    var bWallet by remember { mutableStateOf("") }
+    var bCategory by remember { mutableStateOf("") }
+    var bNotes by remember { mutableStateOf("") }
+
+    var payBillTarget by remember { mutableStateOf<BillEntity?>(null) }
+    var payWallet by remember { mutableStateOf("") }
+    var payDate by remember { mutableStateOf(todayIso()) }
+
+    val freqOpts = listOf("monthly" to "Bulanan", "weekly" to "Mingguan", "yearly" to "Tahunan", "once" to "Sekali Bayar")
+    val remindOpts = listOf(0 to "Hari H (09:00)", 1 to "H-1", 3 to "H-3", 7 to "H-7")
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Washi),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Pengingat Tagihan", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
+                UkiyoButton(
+                    text = "+ Tagihan",
+                    onClick = {
+                        onRequestNotificationPermission()
+                        editingBill = null
+                        bTitle = ""
+                        bAmount = ""
+                        bDue = todayIso()
+                        bFreq = "monthly"
+                        bRemind = 1
+                        bWallet = wallets.firstOrNull()?.id ?: ""
+                        bCategory = categories.firstOrNull { it.categoryType == "expense" }?.id ?: ""
+                        bNotes = ""
+                        showDialog = true
+                    }
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(thickness = 2.dp, color = Sumi)
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                UkiyoCard(modifier = Modifier.weight(1f)) {
+                    Text("BELUM BAYAR", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                    Spacer(Modifier.height(4.dp))
+                    Text(formatIdr(totalUnpaid), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Sumi)
+                }
+                UkiyoCard(modifier = Modifier.weight(1f)) {
+                    Text("JATUH TEMPO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                    Spacer(Modifier.height(4.dp))
+                    Text("$dueCount Tagihan", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Vermilion)
+                }
+            }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                UkiyoButton(
+                    text = "Belum Bayar (${upcomingBills.size})",
+                    containerColor = if (activeTab == "unpaid") Prussian else WashiLight,
+                    contentColor = if (activeTab == "unpaid") Washi else Sumi,
+                    onClick = { activeTab = "unpaid" }
+                )
+                UkiyoButton(
+                    text = "Lunas (${paidBills.size})",
+                    containerColor = if (activeTab == "paid") Prussian else WashiLight,
+                    contentColor = if (activeTab == "paid") Washi else Sumi,
+                    onClick = { activeTab = "paid" }
+                )
+            }
+        }
+
+        if (activeTab == "unpaid") {
+            if (upcomingBills.isEmpty()) {
+                item {
+                    UkiyoCard {
+                        Text("Belum ada tagihan aktif. Ketuk + Tagihan untuk membuat pengingat.", fontSize = 13.sp, color = IndigoInk)
+                    }
+                }
+            } else {
+                items(upcomingBills, key = { it.bill.id }) { item ->
+                    val b = item.bill
+                    val (badgeTxt, badgeBg, badgeFg) = when (item.urgency) {
+                        "overdue" -> Triple("Telat ${abs(item.daysLeft)} hari", Vermilion, Washi)
+                        "due_today" -> Triple("Jatuh Tempo Hari Ini", Ochre, Sumi)
+                        "due_soon" -> Triple("${item.daysLeft} hari lagi", Color(0xFFF3DFBE), Sumi)
+                        else -> Triple("${item.daysLeft} hari lagi", Washi, IndigoInk)
+                    }
+                    UkiyoCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(b.title, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Sumi, modifier = Modifier.weight(1f))
+                            Text(
+                                badgeTxt,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeFg,
+                                modifier = Modifier
+                                    .background(badgeBg, RoundedCornerShape(4.dp))
+                                    .border(1.dp, Sumi, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${b.dueDate} • ${freqOpts.firstOrNull { it.first == b.frequency }?.second ?: b.frequency} • ${item.walletName}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            color = IndigoInk
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(formatIdr(b.amount), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Vermilion)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                UkiyoButton(
+                                    text = "Bayar",
+                                    containerColor = Prussian,
+                                    onClick = {
+                                        payBillTarget = b
+                                        payWallet = b.wallet.ifBlank { wallets.firstOrNull()?.id ?: "" }
+                                        payDate = todayIso()
+                                    }
+                                )
+                                IconButton(onClick = {
+                                    editingBill = b
+                                    bTitle = b.title
+                                    bAmount = b.amount.toLong().toString()
+                                    bDue = b.dueDate
+                                    bFreq = b.frequency
+                                    bRemind = b.remindDaysBefore
+                                    bWallet = b.wallet
+                                    bCategory = b.category
+                                    bNotes = b.notes
+                                    showDialog = true
+                                }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(16.dp))
+                                }
+                                IconButton(onClick = { vm.deleteBill(b.id) }, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            if (paidBills.isEmpty()) {
+                item {
+                    UkiyoCard { Text("Belum ada tagihan sekali bayar yang lunas.", fontSize = 13.sp, color = IndigoInk) }
+                }
+            } else {
+                items(paidBills, key = { it.id }) { b ->
+                    UkiyoCard {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(b.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Sumi)
+                                Text("Jatuh tempo: ${b.dueDate}", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                            }
+                            Text(formatIdr(b.amount), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Sumi)
+                            IconButton(onClick = { vm.deleteBill(b.id) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            containerColor = WashiLight,
+            title = { Text(if (editingBill == null) "Tambah Tagihan" else "Edit Tagihan", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Sumi) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = bTitle, onValueChange = { bTitle = it }, label = { Text("Nama Tagihan") }, singleLine = true)
+                    OutlinedTextField(
+                        value = bAmount,
+                        onValueChange = { bAmount = it },
+                        label = { Text("Nominal (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    UkiyoDateField("Jatuh Tempo", bDue, onDateSelected = { bDue = it })
+                    UkiyoDropdownField("Frekuensi", freqOpts.firstOrNull { it.first == bFreq }?.second ?: "Bulanan", freqOpts, { it.second }, { bFreq = it.first })
+                    UkiyoDropdownField("Pengingat", remindOpts.firstOrNull { it.first == bRemind }?.second ?: "H-1", remindOpts, { it.second }, { bRemind = it.first })
+                    val walOpts = listOf("" to "Pilih saat membayar") + wallets.map { it.id to it.name }
+                    UkiyoDropdownField("Dompet Default", walOpts.firstOrNull { it.first == bWallet }?.second ?: "Pilih saat membayar", walOpts, { it.second }, { bWallet = it.first })
+                    val catOpts = listOf("" to "Tanpa kategori") + categories.filter { it.categoryType == "expense" }.map { it.id to it.name }
+                    UkiyoDropdownField("Kategori", catOpts.firstOrNull { it.first == bCategory }?.second ?: "Tanpa kategori", catOpts, { it.second }, { bCategory = it.first })
+                    OutlinedTextField(value = bNotes, onValueChange = { bNotes = it }, label = { Text("Catatan") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                UkiyoButton(text = "Simpan", onClick = {
+                    val amt = bAmount.toDoubleOrNull() ?: 0.0
+                    if (bTitle.isNotBlank() && amt > 0) {
+                        val entity = BillEntity(
+                            id = editingBill?.id ?: "",
+                            title = bTitle,
+                            amount = amt,
+                            dueDate = bDue,
+                            frequency = bFreq,
+                            remindDaysBefore = bRemind,
+                            wallet = bWallet,
+                            category = bCategory,
+                            notes = bNotes,
+                            isPaid = editingBill?.isPaid ?: false,
+                            lastPaidAt = editingBill?.lastPaidAt
+                        )
+                        showDialog = false
+                        vm.saveBill(entity)
+                    }
+                })
+            },
+            dismissButton = {
+                UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { showDialog = false })
+            }
+        )
+    }
+
+    payBillTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { payBillTarget = null },
+            containerColor = WashiLight,
+            title = { Text("Bayar Tagihan", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Sumi) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${target.title} — ${formatIdr(target.amount)}", fontWeight = FontWeight.Bold, color = Vermilion)
+                    UkiyoDropdownField(
+                        label = "Bayar dari Dompet",
+                        selectedText = wallets.firstOrNull { it.id == payWallet }?.name ?: "Pilih Dompet",
+                        items = wallets,
+                        itemLabel = { "${it.name} (${formatIdr(it.currentBalance)})" },
+                        onSelect = { payWallet = it.id }
+                    )
+                    UkiyoDateField("Tanggal Bayar", payDate, onDateSelected = { payDate = it })
+                }
+            },
+            confirmButton = {
+                UkiyoButton(text = "Konfirmasi Bayar", containerColor = Prussian, onClick = {
+                    if (payWallet.isNotBlank()) {
+                        vm.payBill(target, payWallet, payDate)
+                        payBillTarget = null
+                    }
+                })
+            },
+            dismissButton = {
+                UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { payBillTarget = null })
+            }
+        )
+    }
+}
