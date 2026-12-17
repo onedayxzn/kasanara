@@ -65,13 +65,24 @@ object BillReminderScheduler {
 
         val due = runCatching { LocalDate.parse(bill.dueDate) }.getOrNull() ?: return
         val remindDate = due.minusDays(bill.remindDaysBefore.toLong())
-        val triggerMillis = remindDate
-            .atTime(LocalTime.of(9, 0))
+        val parts = bill.remindTime.split(":")
+        val hour = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 9
+        val minute = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+
+        var triggerMillis = remindDate
+            .atTime(LocalTime.of(hour, minute))
             .atZone(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
 
-        if (triggerMillis <= System.currentTimeMillis()) return
+        val now = System.currentTimeMillis()
+        if (triggerMillis <= now) {
+            if (remindDate == LocalDate.now() && !due.isBefore(LocalDate.now())) {
+                triggerMillis = now + 5_000L
+            } else {
+                return
+            }
+        }
 
         ensureChannel(context)
         val whenText = if (bill.remindDaysBefore == 0) {

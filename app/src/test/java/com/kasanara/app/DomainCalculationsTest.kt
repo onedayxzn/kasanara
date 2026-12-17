@@ -60,10 +60,12 @@ class DomainCalculationsTest {
     }
 
     @Test
-    fun advanceDueDate_advancesMonthlyWeeklyYearly() {
+    fun advanceDueDate_advancesMonthlyWeeklyYearlyAndCustomIntervals() {
         assertEquals("2027-01-15", DomainCalculations.advanceDueDate("2026-12-15", "monthly"))
         assertEquals("2026-12-22", DomainCalculations.advanceDueDate("2026-12-15", "weekly"))
         assertEquals("2027-12-15", DomainCalculations.advanceDueDate("2026-12-15", "yearly"))
         assertEquals("2026-12-15", DomainCalculations.advanceDueDate("2026-12-15", "once"))
+        assertEquals("2026-03-04", DomainCalculations.advanceDueDate("2026-01-07", "every_n_weeks", 8))
+        assertEquals("2026-03-06", DomainCalculations.advanceDueDate("2026-01-07", "every_n_days", 58))
     }
 }

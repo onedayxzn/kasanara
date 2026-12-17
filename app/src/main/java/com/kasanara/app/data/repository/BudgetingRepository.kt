@@ -218,7 +218,7 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
             wallet = walletId,
             lastPaidAt = now,
             isPaid = !isRecurring,
-            dueDate = if (isRecurring) DomainCalculations.advanceDueDate(bill.dueDate, bill.frequency) else bill.dueDate,
+            dueDate = if (isRecurring) DomainCalculations.advanceDueDate(bill.dueDate, bill.frequency, bill.intervalCount) else bill.dueDate,
             updatedAt = now
         )
         db.billDao().upsert(updated)
@@ -241,7 +241,7 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
                 BackupTransaction(it.id, it.transactionType, it.amount, it.date, it.description, it.wallet, it.targetWallet, it.category, it.budget, it.isDeleted, it.updatedAt)
             },
             bills = db.billDao().getActive().map {
-                BackupBill(it.id, it.title, it.amount, it.dueDate, it.frequency, it.remindDaysBefore, it.wallet, it.category, it.notes, it.isPaid, it.lastPaidAt, it.isDeleted, it.updatedAt)
+                BackupBill(it.id, it.title, it.amount, it.dueDate, it.frequency, it.intervalCount, it.remindDaysBefore, it.remindTime, it.wallet, it.category, it.notes, it.isPaid, it.lastPaidAt, it.isDeleted, it.updatedAt)
             }
         )
         return json.encodeToString(payload)
@@ -272,7 +272,7 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
             }
             if (payload.bills.isNotEmpty()) {
                 db.billDao().upsertAll(payload.bills.map {
-                    BillEntity(it.id, it.title, it.amount, it.dueDate, it.frequency, it.remindDaysBefore, it.wallet, it.category, it.notes, it.isPaid, it.lastPaidAt, it.isDeleted, it.updatedAt)
+                    BillEntity(it.id, it.title, it.amount, it.dueDate, it.frequency, it.intervalCount, it.remindDaysBefore, it.remindTime, it.wallet, it.category, it.notes, it.isPaid, it.lastPaidAt, it.isDeleted, it.updatedAt)
                 })
             }
         }

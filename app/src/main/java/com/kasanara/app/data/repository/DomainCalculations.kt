@@ -180,9 +180,12 @@ object DomainCalculations {
         return SplitTransactionAmounts(coveredByTarget, coveredByDonor)
     }
 
-    fun advanceDueDate(dueDate: String, frequency: String): String {
+    fun advanceDueDate(dueDate: String, frequency: String, intervalCount: Int = 1): String {
         val parsed = runCatching { LocalDate.parse(dueDate) }.getOrNull() ?: return dueDate
+        val step = max(1, intervalCount).toLong()
         return when (frequency) {
+            "every_n_days" -> parsed.plusDays(step).toString()
+            "every_n_weeks" -> parsed.plusWeeks(step).toString()
             "weekly" -> parsed.plusWeeks(1).toString()
             "monthly" -> parsed.plusMonths(1).toString()
             "yearly" -> parsed.plusYears(1).toString()
