@@ -35,9 +35,9 @@
 - **Multi-Wallet & Transfer Antar-Dompet**: Kelola berbagai sumber dana (*Rekening Bank*, *Dompet Tunai*, *E-Wallet*, *Investasi*) serta catat pemindahan saldo antar-dompet secara otomatis.
 - **Pencatatan Transaksi & Cetak Mutasi PDF**: Catat *Pendapatan*, *Pengeluaran*, dan *Transfer*, lengkap dengan fitur **Edit**, **Hapus**, filter berdasarkan tipe, dompet, rentang tanggal, pencarian deskripsi, serta **Simpan PDF Mutasi** yang dipisahkan per dompet dalam satu dokumen A4.
 - **Multi-Anggaran & Sisa Anggaran**: Buat target anggaran untuk lintas semua dompet maupun alokasi **banyak dompet dalam 1 kategori** (misal *Jajan* di *Cash*, *bluBCA*, dan *GoPay*), pantau total terpakai & **sisa anggaran**, serta dapatkan peringatan otomatis jika ada pengeluaran di luar dompet anggaran atau melebihi batas (dengan opsi menutup kekurangan dari budget lain).
-- **Pengingat Tagihan (*Bill Reminders*)**: Jadwalkan tagihan sekali bayar maupun berulang (*mingguan*, *bulanan*, *tahunan*), terima notifikasi lokal Android sebelum jatuh tempo (`Hari H`, `H-1`, `H-3`, atau `H-7`), dan bayar dalam 1 tap untuk otomatis mencatat transaksi pengeluaran serta memperpanjang jadwal tagihan berikutnya.
+- **Pengingat Tagihan (*Bill Reminders*)**: Jadwalkan tagihan sekali bayar maupun berulang (*mingguan*, *bulanan*, *tahunan*, atau fleksibel **Per N Minggu** / **Per N Hari** dengan jatuh tempo otomatis dari tanggal awal), atur hari (`Hari H`, `H-1`, `H-3`, `H-7`) & **jam pengingat** notifikasi lokal Android, dan bayar dalam 1 tap untuk otomatis mencatat transaksi pengeluaran serta memperpanjang jadwal berikutnya.
 - **Dashboard Grafik Real-Time**: Lihat total saldo seluruh dompet, perbandingan pemasukan vs pengeluaran, grafik pengeluaran per kategori, dan progres anggaran.
-- **Sinkronisasi 2 Arah Google Sheets**: Hubungkan akun Google Anda agar aplikasi otomatis membuat 1 Spreadsheet (`Kasanara - Data`) di Google Drive dengan 4 tab (`Wallets`, `Categories`, `Budgets`, `Transactions`) dan menyinkronkan data saat perangkat online.
+- **Sinkronisasi 2 Arah & Auto-Sync Google Sheets**: Hubungkan akun Google Anda agar aplikasi otomatis membuat 1 Spreadsheet (`Kasanara - Data`) di Google Drive (`Wallets`, `Categories`, `Budgets`, `Transactions`) dan menyinkronkan perubahan data secara otomatis di background saat perangkat online.
 - **Backup & Restore JSON Offline**: Ekspor seluruh data ke file `.json` dan pulihkan kembali kapan saja tanpa perlu koneksi internet.
 
 ---
@@ -66,16 +66,18 @@
 
 ### 4. Mengelola Pengingat Tagihan & Pemberitahuan
 1. Buka menu **Budget** di bilah navigasi bawah lalu pilih sub-tab **Tagihan** (atau ketuk tombol **Bayar** pada banner tagihan di halaman **Home**).
-2. Ketuk **+ Tagihan**, isi nama tagihan (misal: `Listrik PLN`, `Internet`, `Kos`), nominal, tanggal jatuh tempo, frekuensi (*Sekali Bayar*, *Mingguan*, *Bulanan*, *Tahunan*), serta waktu pengingat (`Hari H`, `H-1`, `H-3`, atau `H-7`).
-3. Aplikasi akan menjadwalkan notifikasi lokal secara otomatis di perangkat Android pada pukul 09:00 sesuai jadwal pengingat Anda.
-4. Saat tagihan siap dibayar, ketuk **Bayar**, pilih dompet sumber, lalu ketuk **Konfirmasi Bayar** — saldo dompet otomatis terpotong, transaksi tercatat di menu **Catat**, dan tanggal jatuh tempo tagihan berulang otomatis maju ke periode berikutnya.
-5. Ketuk ikon **Lonceng** di pojok kanan atas kapan saja untuk melihat dropdown **Pemberitahuan** terkait tagihan jatuh tempo dan peringatan anggaran.
+2. Ketuk **+ Tagihan**, isi nama tagihan (misal: `Listrik PLN`, `Internet`, `Kos`) dan nominalnya.
+3. Pilih frekuensi (*Bulanan*, *Mingguan*, **Per N Minggu**, **Per N Hari**, *Tahunan*, atau *Sekali Bayar*). Untuk tagihan berulang, cukup pilih **Tanggal Tagihan Awal** — tanggal jatuh tempo akan dihitung otomatis (misalnya `7 Januari` + `8 minggu` → `4 Maret`).
+4. Pilih **Hari Pengingat** (`Hari H`, `H-1`, `H-3`, `H-7`) dan **Jam Pengingat** notifikasi lokal sesuai kebutuhan Anda.
+5. Saat tagihan siap dibayar, ketuk **Bayar**, pilih dompet sumber, lalu ketuk **Konfirmasi Bayar** — saldo dompet otomatis terpotong, transaksi tercatat di menu **Catat**, dan tanggal jatuh tempo tagihan berulang otomatis maju ke periode berikutnya.
+6. Ketuk ikon **Lonceng** di pojok kanan atas kapan saja untuk melihat dropdown **Pemberitahuan** terkait tagihan jatuh tempo dan peringatan anggaran.
 
 ### 5. Sinkronisasi ke Google Sheets (Opsional)
 1. Ketuk menu **Sheets** di bilah navigasi bawah.
 2. Ketuk **Hubungkan Akun Google**, pilih akun Google Anda, dan izinkan akses.
 3. Aplikasi akan otomatis membuat Spreadsheet bernama **`Kasanara - Data`** di Google Drive pribadi Anda.
-4. Kapan saja ingin menyinkronkan perubahan terbaru (dari HP ke Sheets atau sebaliknya), ketuk **Sinkronkan Sekarang**.
+4. Selama toggle **Otomatis sinkronkan saat online** aktif, setiap perubahan data (dompet, kategori, anggaran, transaksi, atau pembayaran tagihan) akan langsung disinkronkan otomatis di background begitu perangkat terhubung ke internet.
+5. Anda juga bisa mengetuk **Sinkronkan Sekarang** kapan saja untuk menarik atau mengirim pembaruan secara manual.
 
 ### 6. Backup & Restore Offline (Tanpa Google Sheets)
 Jika Anda memilih tidak menghubungkan akun Google:
