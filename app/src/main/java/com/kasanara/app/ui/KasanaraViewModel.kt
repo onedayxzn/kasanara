@@ -2,6 +2,9 @@ package com.kasanara.app.ui
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,6 +22,8 @@ import com.kasanara.app.data.repository.UpcomingBill
 import com.kasanara.app.data.sync.GoogleSheetsConfig
 import com.kasanara.app.data.sync.GoogleSheetsSyncService
 import com.kasanara.app.notifications.BillReminderScheduler
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +46,9 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
 
     private val _sheetsMessage = MutableStateFlow("")
     val sheetsMessage: StateFlow<String> = _sheetsMessage.asStateFlow()
+
+    private var autoSyncJob: Job? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     val wallets: StateFlow<List<WalletEntity>> = repo.walletsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -87,23 +95,80 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repo.seedDefaultsIfEmpty()
             BillReminderScheduler.resyncAll(getApplication(), db.billDao().getActive())
+            scheduleAutoSync(immediate = true)
+        }
+        registerNetworkCallback()
+    }
+
+    private fun isOnlineNow(): Boolean {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                scheduleAutoSync(immediate = false)
+            }
+        }
+        networkCallback = cb
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        networkCallback?.let { cb ->
+            val cm = getApplication<Application>().getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            runCatching { cm.unregisterNetworkCallback(cb) }
+        }
+    }
+
+    private fun scheduleAutoSync(immediate: Boolean = false) {
+        val cfg = sheetsService.getConfig()
+        if (!cfg.isConnected || !cfg.autoSync || !isOnlineNow()) return
+        autoSyncJob?.cancel()
+        autoSyncJob = viewModelScope.launch {
+            if (!immediate) delay(1200L)
+            if (_sheetsSyncing.value) return@launch
+            _sheetsSyncing.value = true
+            runCatching {
+                val res = sheetsService.syncTwoWay(db)
+                _sheetsConfig.value = sheetsService.getConfig()
+                _sheetsMessage.value = "Auto-sync: +${res.pushed} kirim, +${res.pulled} tarik"
+            }
+            _sheetsSyncing.value = false
         }
     }
 
     fun saveWallet(name: String, walletType: String, initialBalance: Double, existingId: String? = null) {
-        viewModelScope.launch { repo.saveWallet(name, walletType, initialBalance, existingId) }
+        viewModelScope.launch {
+            repo.saveWallet(name, walletType, initialBalance, existingId)
+            scheduleAutoSync()
+        }
     }
 
     fun deleteWallet(id: String) {
-        viewModelScope.launch { repo.deleteWallet(id) }
+        viewModelScope.launch {
+            repo.deleteWallet(id)
+            scheduleAutoSync()
+        }
     }
 
     fun saveCategory(name: String, categoryType: String, color: String) {
-        viewModelScope.launch { repo.saveCategory(name, categoryType, color) }
+        viewModelScope.launch {
+            repo.saveCategory(name, categoryType, color)
+            scheduleAutoSync()
+        }
     }
 
     fun deleteCategory(id: String) {
-        viewModelScope.launch { repo.deleteCategory(id) }
+        viewModelScope.launch {
+            repo.deleteCategory(id)
+            scheduleAutoSync()
+        }
     }
 
     fun saveBudget(
@@ -118,6 +183,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             repo.saveBudget(name, category, wallet, amountLimit, period, startDate, endDate, existingId)
+            scheduleAutoSync()
         }
     }
 
@@ -131,11 +197,15 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             repo.saveMultiWalletBudgets(baseName, category, period, startDate, endDate, allocations)
+            scheduleAutoSync()
         }
     }
 
     fun deleteBudget(id: String) {
-        viewModelScope.launch { repo.deleteBudget(id) }
+        viewModelScope.launch {
+            repo.deleteBudget(id)
+            scheduleAutoSync()
+        }
     }
 
     fun saveTransactionWithSplit(
@@ -169,11 +239,15 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
                 val finalBudget = if (transactionType == "expense") budgetId ?: targetBudget?.budget?.id else null
                 repo.saveTransaction(transactionType, amount, date, description, wallet, targetWallet, category, finalBudget, existingId)
             }
+            scheduleAutoSync()
         }
     }
 
     fun deleteTransaction(id: String) {
-        viewModelScope.launch { repo.deleteTransaction(id) }
+        viewModelScope.launch {
+            repo.deleteTransaction(id)
+            scheduleAutoSync()
+        }
     }
 
     fun saveBill(bill: BillEntity) {
@@ -194,6 +268,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val updated = repo.payBill(bill, walletId, paidDate)
             BillReminderScheduler.schedule(getApplication(), updated)
+            scheduleAutoSync()
         }
     }
 
@@ -254,5 +329,11 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         sheetsService.disconnect()
         _sheetsConfig.value = sheetsService.getConfig()
         _sheetsMessage.value = "Akun Google diputuskan."
+    }
+
+    fun setAutoSync(enabled: Boolean) {
+        sheetsService.saveConfig(autoSync = enabled)
+        _sheetsConfig.value = sheetsService.getConfig()
+        if (enabled) scheduleAutoSync(immediate = true)
     }
 }

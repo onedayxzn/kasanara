@@ -37,7 +37,8 @@ import java.time.Instant
 data class GoogleSheetsConfig(
     val clientId: String,
     val spreadsheetId: String,
-    val isConnected: Boolean
+    val isConnected: Boolean,
+    val autoSync: Boolean
 )
 
 data class SyncResult(
@@ -68,13 +69,15 @@ class GoogleSheetsSyncService(context: Context) {
         clientId = (prefs.getString("client_id", "") ?: "").ifBlank { BuildConfig.GOOGLE_CLIENT_ID },
         spreadsheetId = prefs.getString("spreadsheet_id", "") ?: "",
         isConnected = !prefs.getString("access_token", "").isNullOrBlank() ||
-            !prefs.getString("refresh_token", "").isNullOrBlank()
+            !prefs.getString("refresh_token", "").isNullOrBlank(),
+        autoSync = prefs.getBoolean("auto_sync", true)
     )
 
-    fun saveConfig(clientId: String? = null, spreadsheetId: String? = null) {
+    fun saveConfig(clientId: String? = null, spreadsheetId: String? = null, autoSync: Boolean? = null) {
         prefs.edit().apply {
             if (clientId != null) putString("client_id", clientId.trim())
             if (spreadsheetId != null) putString("spreadsheet_id", spreadsheetId.trim())
+            if (autoSync != null) putBoolean("auto_sync", autoSync)
         }.apply()
     }
 
