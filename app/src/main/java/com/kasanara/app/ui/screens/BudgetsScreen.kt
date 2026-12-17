@@ -164,7 +164,6 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Kategori & Anggaran", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
-                    Text("Atur batas anggaran per dompet atau lintas semua dompet", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = IndigoInk)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     UkiyoButton(

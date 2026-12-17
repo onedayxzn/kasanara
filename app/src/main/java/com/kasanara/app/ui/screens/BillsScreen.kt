@@ -43,11 +43,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kasanara.app.data.db.BillEntity
+import com.kasanara.app.data.repository.DomainCalculations
 import com.kasanara.app.ui.KasanaraViewModel
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
 import com.kasanara.app.ui.components.UkiyoDateField
 import com.kasanara.app.ui.components.UkiyoDropdownField
+import com.kasanara.app.ui.components.UkiyoTimeField
 import com.kasanara.app.ui.components.formatIdr
 import com.kasanara.app.ui.components.todayIso
 import com.kasanara.app.ui.theme.IndigoInk
@@ -76,8 +78,11 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
     var bTitle by remember { mutableStateOf("") }
     var bAmount by remember { mutableStateOf("") }
     var bDue by remember { mutableStateOf(todayIso()) }
+    var bStartDate by remember { mutableStateOf(todayIso()) }
     var bFreq by remember { mutableStateOf("monthly") }
+    var bInterval by remember { mutableStateOf("1") }
     var bRemind by remember { mutableIntStateOf(1) }
+    var bRemindTime by remember { mutableStateOf("09:00") }
     var bWallet by remember { mutableStateOf("") }
     var bCategory by remember { mutableStateOf("") }
     var bNotes by remember { mutableStateOf("") }
@@ -86,8 +91,21 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
     var payWallet by remember { mutableStateOf("") }
     var payDate by remember { mutableStateOf(todayIso()) }
 
-    val freqOpts = listOf("monthly" to "Bulanan", "weekly" to "Mingguan", "yearly" to "Tahunan", "once" to "Sekali Bayar")
-    val remindOpts = listOf(0 to "Hari H (09:00)", 1 to "H-1", 3 to "H-3", 7 to "H-7")
+    val freqOpts = listOf(
+        "monthly" to "Bulanan",
+        "weekly" to "Mingguan",
+        "every_n_weeks" to "Per N Minggu",
+        "every_n_days" to "Per N Hari",
+        "yearly" to "Tahunan",
+        "once" to "Sekali Bayar"
+    )
+    val remindOpts = listOf(0 to "Hari H", 1 to "H-1", 3 to "H-3", 7 to "H-7")
+
+    fun frequencyDisplay(b: BillEntity): String = when (b.frequency) {
+        "every_n_weeks" -> "Tiap ${b.intervalCount} minggu"
+        "every_n_days" -> "Tiap ${b.intervalCount} hari"
+        else -> freqOpts.firstOrNull { it.first == b.frequency }?.second ?: b.frequency
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -111,8 +129,11 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                         bTitle = ""
                         bAmount = ""
                         bDue = todayIso()
+                        bStartDate = todayIso()
                         bFreq = "monthly"
+                        bInterval = "1"
                         bRemind = 1
+                        bRemindTime = "09:00"
                         bWallet = wallets.firstOrNull()?.id ?: ""
                         bCategory = categories.firstOrNull { it.categoryType == "expense" }?.id ?: ""
                         bNotes = ""
@@ -193,10 +214,17 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${b.dueDate} • ${freqOpts.firstOrNull { it.first == b.frequency }?.second ?: b.frequency} • ${item.walletName}",
+                            "${b.dueDate} • ${frequencyDisplay(b)} • ${item.walletName}",
                             fontFamily = FontFamily.Monospace,
                             fontSize = 10.sp,
                             color = IndigoInk
+                        )
+                        val remindLabel = remindOpts.firstOrNull { it.first == b.remindDaysBefore }?.second ?: "H-${b.remindDaysBefore}"
+                        Text(
+                            "Pengingat: $remindLabel pukul ${b.remindTime}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            color = Prussian
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(
@@ -220,8 +248,11 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                                     bTitle = b.title
                                     bAmount = b.amount.toLong().toString()
                                     bDue = b.dueDate
+                                    bStartDate = b.dueDate
                                     bFreq = b.frequency
+                                    bInterval = b.intervalCount.toString()
                                     bRemind = b.remindDaysBefore
+                                    bRemindTime = b.remindTime
                                     bWallet = b.wallet
                                     bCategory = b.category
                                     bNotes = b.notes
@@ -276,9 +307,57 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true
                     )
-                    UkiyoDateField("Jatuh Tempo", bDue, onDateSelected = { bDue = it })
                     UkiyoDropdownField("Frekuensi", freqOpts.firstOrNull { it.first == bFreq }?.second ?: "Bulanan", freqOpts, { it.second }, { bFreq = it.first })
-                    UkiyoDropdownField("Pengingat", remindOpts.firstOrNull { it.first == bRemind }?.second ?: "H-1", remindOpts, { it.second }, { bRemind = it.first })
+                    if (bFreq == "every_n_weeks" || bFreq == "every_n_days") {
+                        val unitLabel = if (bFreq == "every_n_weeks") "minggu" else "hari"
+                        OutlinedTextField(
+                            value = bInterval,
+                            onValueChange = { bInterval = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Setiap berapa $unitLabel") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true
+                        )
+                    }
+                    if (bFreq == "once") {
+                        UkiyoDateField("Tanggal Jatuh Tempo", bDue, onDateSelected = { bDue = it })
+                    } else {
+                        UkiyoDateField(
+                            label = if (editingBill == null) "Tanggal Tagihan Awal" else "Tanggal Jatuh Tempo",
+                            value = if (editingBill == null) bStartDate else bDue,
+                            onDateSelected = {
+                                if (editingBill == null) bStartDate = it else bDue = it
+                            }
+                        )
+                        val step = (bInterval.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        val autoDue = if (editingBill == null) {
+                            DomainCalculations.advanceDueDate(bStartDate, bFreq, step)
+                        } else {
+                            bDue
+                        }
+                        Text(
+                            "Jatuh tempo otomatis: $autoDue",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Prussian
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        UkiyoDropdownField(
+                            label = "Hari Pengingat",
+                            selectedText = remindOpts.firstOrNull { it.first == bRemind }?.second ?: "H-1",
+                            items = remindOpts,
+                            itemLabel = { it.second },
+                            onSelect = { bRemind = it.first },
+                            modifier = Modifier.weight(1f)
+                        )
+                        UkiyoTimeField(
+                            label = "Jam Pengingat",
+                            value = bRemindTime,
+                            onTimeSelected = { bRemindTime = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     val walOpts = listOf("" to "Pilih saat membayar") + wallets.map { it.id to it.name }
                     UkiyoDropdownField("Dompet Default", walOpts.firstOrNull { it.first == bWallet }?.second ?: "Pilih saat membayar", walOpts, { it.second }, { bWallet = it.first })
                     val catOpts = listOf("" to "Tanpa kategori") + categories.filter { it.categoryType == "expense" }.map { it.id to it.name }
@@ -290,13 +369,21 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                 UkiyoButton(text = "Simpan", onClick = {
                     val amt = bAmount.toDoubleOrNull() ?: 0.0
                     if (bTitle.isNotBlank() && amt > 0) {
+                        val step = (bInterval.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        val computedDue = if (editingBill == null && bFreq != "once") {
+                            DomainCalculations.advanceDueDate(bStartDate, bFreq, step)
+                        } else {
+                            bDue
+                        }
                         val entity = BillEntity(
                             id = editingBill?.id ?: "",
                             title = bTitle,
                             amount = amt,
-                            dueDate = bDue,
+                            dueDate = computedDue,
                             frequency = bFreq,
+                            intervalCount = step,
                             remindDaysBefore = bRemind,
+                            remindTime = bRemindTime,
                             wallet = bWallet,
                             category = bCategory,
                             notes = bNotes,

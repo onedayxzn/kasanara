@@ -1,6 +1,7 @@
 package com.kasanara.app.ui.components
 
 import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -262,6 +263,57 @@ fun UkiyoDateField(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp,
                 color = if (value.isBlank()) IndigoInk.copy(alpha = 0.6f) else Sumi,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun UkiyoTimeField(
+    label: String,
+    value: String,
+    onTimeSelected: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Column(modifier = modifier) {
+        if (label.isNotBlank()) {
+            Text(
+                text = label.uppercase(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = IndigoInk,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(WashiLight)
+                .border(1.5.dp, Sumi, RoundedCornerShape(8.dp))
+                .clickable {
+                    val parts = value.split(":")
+                    val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 9
+                    val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                    TimePickerDialog(
+                        context,
+                        { _, pickedH, pickedM ->
+                            onTimeSelected(String.format(Locale.US, "%02d:%02d", pickedH, pickedM))
+                        },
+                        h,
+                        m,
+                        true
+                    ).show()
+                }
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = value.ifBlank { "09:00" },
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                color = Sumi,
                 maxLines = 1
             )
         }
