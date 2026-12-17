@@ -12,6 +12,11 @@ android {
     namespace = "com.kasanara.app"
     compileSdk = 35
 
+    val localProps = Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+
     defaultConfig {
         applicationId = "com.kasanara.app"
         minSdk = 24
@@ -20,19 +25,27 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val localProps = Properties().apply {
-            val f = rootProject.file("local.properties")
-            if (f.exists()) f.inputStream().use { load(it) }
-        }
         val googleClientId = (localProps.getProperty("KASANARA_GOOGLE_CLIENT_ID") ?: "").trim()
         buildConfigField("String", "GOOGLE_CLIENT_ID", "\"$googleClientId\"")
+    }
+
+    signingConfigs {
+        val storeFilePath = localProps.getProperty("KASANARA_STORE_FILE")?.trim()
+        if (!storeFilePath.isNullOrEmpty() && rootProject.file(storeFilePath).exists()) {
+            create("release") {
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = localProps.getProperty("KASANARA_STORE_PASSWORD")
+                keyAlias = localProps.getProperty("KASANARA_KEY_ALIAS")
+                keyPassword = localProps.getProperty("KASANARA_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
