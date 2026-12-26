@@ -2,11 +2,14 @@ package com.kasanara.app
 
 import com.kasanara.app.data.db.BudgetEntity
 import com.kasanara.app.data.db.CategoryEntity
+import com.kasanara.app.data.db.DebtEntity
+import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
 import com.kasanara.app.data.repository.DomainCalculations
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 class DomainCalculationsTest {
     @Test
@@ -67,5 +70,79 @@ class DomainCalculationsTest {
         assertEquals("2026-12-15", DomainCalculations.advanceDueDate("2026-12-15", "once"))
         assertEquals("2026-03-04", DomainCalculations.advanceDueDate("2026-01-07", "every_n_weeks", 8))
         assertEquals("2026-03-06", DomainCalculations.advanceDueDate("2026-01-07", "every_n_days", 58))
+    }
+
+    @Test
+    fun recalculateWalletBalances_handlesDebtInAndDebtOut() {
+        val wallets = listOf(WalletEntity(id = "w1", name = "Bank", initialBalance = 500_000.0))
+        val txs = listOf(
+            TransactionEntity(id = "d1", transactionType = "debt_in", amount = 200_000.0, wallet = "w1"),
+            TransactionEntity(id = "d2", transactionType = "debt_out", amount = 150_000.0, wallet = "w1")
+        )
+        val result = DomainCalculations.recalculateWalletBalances(wallets, txs, "2026-12-26T00:00:00Z")
+        assertEquals(550_000.0, result[0].currentBalance, 0.01)
+    }
+
+    @Test
+    fun debtStatusSummaryAndViews_computeAccurately() {
+        val today = LocalDate.of(2026, 12, 26)
+        assertEquals("unpaid", DomainCalculations.computeDebtStatus(100_000.0, 0.0))
+        assertEquals("partial", DomainCalculations.computeDebtStatus(100_000.0, 40_000.0))
+        assertEquals("paid", DomainCalculations.computeDebtStatus(100_000.0, 100_000.0))
+
+        val wallets = listOf(WalletEntity(id = "w1", name = "Bank Nusantara"))
+        val debts = listOf(
+            DebtEntity(id = "d1", debtType = "payable", personName = "Budi", totalAmount = 500_000.0, paidAmount = 200_000.0, dueDate = "2026-12-20"),
+            DebtEntity(id = "d2", debtType = "receivable", personName = "Siti", totalAmount = 300_000.0, paidAmount = 0.0, dueDate = "2026-12-30", wallet = "w1"),
+            DebtEntity(id = "d3", debtType = "payable", personName = "Andi", totalAmount = 100_000.0, paidAmount = 100_000.0, dueDate = "2026-12-01")
+        )
+        val payments = listOf(
+            DebtPaymentEntity(id = "p1", debtId = "d1", amount = 200_000.0, date = "2026-12-15")
+        )
+
+        val summary = DomainCalculations.computeDebtSummary(debts, today)
+        assertEquals(300_000.0, summary.totalPayableRemaining, 0.01)
+        assertEquals(300_000.0, summary.totalReceivableRemaining, 0.01)
+        assertEquals(0.0, summary.netDebtPosition, 0.01)
+        assertEquals(1, summary.activePayableCount)
+        assertEquals(1, summary.activeReceivableCount)
+        assertEquals(1, summary.overdueCount)
+
+        val views = DomainCalculations.buildDebtViews(debts, payments, wallets, today)
+        assertEquals("partial", views[0].debt.status)
+        assertEquals("overdue", views[0].urgency)
+        assertEquals(-6L, views[0].daysLeft)
+        assertEquals(1, views[0].payments.size)
+        assertEquals("due_soon", views[1].urgency)
+        assertEquals(4L, views[1].daysLeft)
+        assertEquals("Bank Nusantara", views[1].walletName)
+        assertEquals("paid", views[2].urgency)
+    }
+
+    @Test
+    fun installmentHelpers_computeBiweeklyAndPerInstallmentAmount() {
+        assertEquals("2027-01-09", DomainCalculations.advanceDueDate("2026-12-26", "biweekly"))
+        assertEquals(250_000.0, DomainCalculations.computeInstallmentAmount(1_000_000.0, 1_000_000.0, 4), 0.01)
+        assertEquals(100_000.0, DomainCalculations.computeInstallmentAmount(1_000_000.0, 100_000.0, 4), 0.01)
+        assertEquals(333_334.0, DomainCalculations.computeInstallmentAmount(1_000_000.0, 1_000_000.0, 3), 0.01)
+    }
+
+    @Test
+    fun planCategoryDeduplication_keepsReferencedOrDeterministicAndRemapsDuplicates() {
+        val cats = listOf(
+            CategoryEntity(id = "default-makanan", name = "Makanan", categoryType = "expense", updatedAt = "2026-12-01T00:00:00Z"),
+            CategoryEntity(id = "uuid-makanan-2", name = " makanan ", categoryType = "expense", updatedAt = "2026-12-02T00:00:00Z"),
+            CategoryEntity(id = "uuid-belanja-old", name = "Belanja", categoryType = "expense", updatedAt = "2026-12-01T00:00:00Z"),
+            CategoryEntity(id = "default-belanja", name = "Belanja", categoryType = "expense", updatedAt = "2026-12-03T00:00:00Z"),
+            CategoryEntity(id = "uuid-bonus-inc", name = "Bonus", categoryType = "income", updatedAt = "2026-12-01T00:00:00Z"),
+            CategoryEntity(id = "uuid-bonus-exp", name = "Bonus", categoryType = "expense", updatedAt = "2026-12-01T00:00:00Z")
+        )
+        val usage = mapOf("uuid-belanja-old" to 3)
+        val plan = DomainCalculations.planCategoryDeduplication(cats, usage)
+
+        assertEquals(4, plan.keep.size)
+        assertEquals("default-makanan", plan.remap["uuid-makanan-2"])
+        assertEquals("uuid-belanja-old", plan.remap["default-belanja"])
+        assertEquals(2, plan.duplicateIds.size)
     }
 }
