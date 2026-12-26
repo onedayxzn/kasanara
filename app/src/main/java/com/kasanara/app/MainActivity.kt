@@ -105,9 +105,11 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
     val currentRoute = backStack?.destination?.route ?: "dashboard"
     val upcomingBills by vm.upcomingBills.collectAsStateWithLifecycle()
     val groupedBudgets by vm.groupedBudgets.collectAsStateWithLifecycle()
-    val alertCount = remember(upcomingBills, groupedBudgets) {
+    val debtViews by vm.debtViews.collectAsStateWithLifecycle()
+    val alertCount = remember(upcomingBills, groupedBudgets, debtViews) {
         upcomingBills.count { it.daysLeft <= 7 } +
-            groupedBudgets.count { it.totalPercentage >= 80 || it.totalRemaining < 0 || it.unallocatedSpent > 0 }
+            groupedBudgets.count { it.totalPercentage >= 80 || it.totalRemaining < 0 || it.unallocatedSpent > 0 } +
+            debtViews.count { it.debt.status != "paid" && it.daysLeft != null && it.daysLeft <= 7 }
     }
     val context = LocalContext.current
     var showNotifications by remember { mutableStateOf(false) }
@@ -201,7 +203,8 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
                                 vm = vm,
                                 onDismiss = { showNotifications = false },
                                 onOpenBillsTab = { navController.navigate("budgets?tab=bills") { launchSingleTop = true } },
-                                onOpenBudgetsTab = { navController.navigate("budgets?tab=budgets") { launchSingleTop = true } }
+                                onOpenBudgetsTab = { navController.navigate("budgets?tab=budgets") { launchSingleTop = true } },
+                                onOpenDebtsTab = { navController.navigate("wallets?tab=debts") { launchSingleTop = true } }
                             )
                         }
 
@@ -281,11 +284,18 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
                     DashboardScreen(
                         vm = vm,
                         onNavigateBills = { navController.navigate("budgets?tab=bills") { launchSingleTop = true } },
-                        onNavigateWallets = { navController.navigate("wallets") { launchSingleTop = true } },
-                        onNavigateBudgets = { navController.navigate("budgets?tab=budgets") { launchSingleTop = true } }
+                        onNavigateWallets = { navController.navigate("wallets?tab=wallets") { launchSingleTop = true } },
+                        onNavigateBudgets = { navController.navigate("budgets?tab=budgets") { launchSingleTop = true } },
+                        onNavigateDebts = { navController.navigate("wallets?tab=debts") { launchSingleTop = true } }
                     )
                 }
-                composable("wallets") { WalletsScreen(vm) }
+                composable(
+                    route = "wallets?tab={tab}",
+                    arguments = listOf(navArgument("tab") { type = NavType.StringType; defaultValue = "wallets" })
+                ) { entry ->
+                    val tab = entry.arguments?.getString("tab") ?: "wallets"
+                    WalletsScreen(vm = vm, initialTab = tab)
+                }
                 composable("transactions") { TransactionsScreen(vm) }
                 composable(
                     route = "budgets?tab={tab}",

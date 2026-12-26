@@ -63,13 +63,15 @@ fun DashboardScreen(
     vm: KasanaraViewModel,
     onNavigateBills: () -> Unit,
     onNavigateWallets: () -> Unit,
-    onNavigateBudgets: () -> Unit
+    onNavigateBudgets: () -> Unit,
+    onNavigateDebts: () -> Unit = {}
 ) {
     val wallets by vm.wallets.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val transactions by vm.transactions.collectAsStateWithLifecycle()
     val groupedBudgets by vm.groupedBudgets.collectAsStateWithLifecycle()
     val upcomingBills by vm.upcomingBills.collectAsStateWithLifecycle()
+    val debtSummary by vm.debtSummary.collectAsStateWithLifecycle()
     val totalBalance by vm.totalBalance.collectAsStateWithLifecycle()
 
     var showFilters by remember { mutableStateOf(false) }
@@ -295,6 +297,56 @@ fun DashboardScreen(
                     fontSize = 11.sp,
                     color = Washi.copy(alpha = 0.8f)
                 )
+            }
+        }
+
+        if (debtSummary.activePayableCount > 0 || debtSummary.activeReceivableCount > 0) {
+            item {
+                UkiyoCard(modifier = Modifier.clickable { onNavigateDebts() }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Hutang & Piutang",
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = Sumi
+                        )
+                        Text(
+                            "Kelola",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Vermilion
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("HUTANG KELUAR", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text(
+                                formatIdr(debtSummary.totalPayableRemaining),
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = Vermilion
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("PIUTANG (MASUK)", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text(
+                                formatIdr(debtSummary.totalReceivableRemaining),
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = Prussian
+                            )
+                        }
+                    }
+                }
             }
         }
 

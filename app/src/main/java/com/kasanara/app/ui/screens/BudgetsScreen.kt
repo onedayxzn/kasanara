@@ -117,6 +117,21 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
     val wallets by vm.wallets.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val groupedBudgets by vm.groupedBudgets.collectAsStateWithLifecycle()
+    val today = remember { todayIso() }
+    var showExpired by remember { mutableStateOf(true) }
+
+    val expiredCount = remember(groupedBudgets, today) {
+        groupedBudgets.count { g ->
+            val maxEnd = g.items.mapNotNull { it.budget.endDate.takeIf(String::isNotBlank) }.maxOrNull()
+            !maxEnd.isNullOrBlank() && maxEnd < today
+        }
+    }
+    val visibleBudgets = remember(groupedBudgets, showExpired, today) {
+        if (showExpired) groupedBudgets else groupedBudgets.filter { g ->
+            val maxEnd = g.items.mapNotNull { it.budget.endDate.takeIf(String::isNotBlank) }.maxOrNull()
+            maxEnd.isNullOrBlank() || maxEnd >= today
+        }
+    }
 
     var showCatDialog by remember { mutableStateOf(false) }
     var catName by remember { mutableStateOf("") }
@@ -223,14 +238,56 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
             }
         }
 
-        if (groupedBudgets.isEmpty()) {
+        if (expiredCount > 0) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Semua (${groupedBudgets.size})",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (showExpired) Washi else Sumi,
+                        modifier = Modifier
+                            .background(if (showExpired) Prussian else WashiLight, RoundedCornerShape(6.dp))
+                            .border(1.5.dp, Sumi, RoundedCornerShape(6.dp))
+                            .clickable { showExpired = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                    Text(
+                        "Aktif (${groupedBudgets.size - expiredCount})",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (!showExpired) Washi else Sumi,
+                        modifier = Modifier
+                            .background(if (!showExpired) Prussian else WashiLight, RoundedCornerShape(6.dp))
+                            .border(1.5.dp, Sumi, RoundedCornerShape(6.dp))
+                            .clickable { showExpired = false }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+
+        if (visibleBudgets.isEmpty()) {
             item {
                 UkiyoCard {
-                    Text("Belum ada anggaran. Ketuk + Anggaran untuk memulai.", fontSize = 13.sp, color = IndigoInk)
+                    Text(
+                        if (groupedBudgets.isEmpty()) "Belum ada anggaran. Ketuk + Anggaran untuk memulai."
+                        else "Tidak ada anggaran aktif saat ini. Ketuk Semua untuk melihat anggaran yang sudah berakhir.",
+                        fontSize = 13.sp,
+                        color = IndigoInk
+                    )
                 }
             }
         } else {
-            items(groupedBudgets, key = { it.categoryId }) { g ->
+            items(visibleBudgets, key = { it.categoryId }) { g ->
+                val groupEndDate = g.items.mapNotNull { it.budget.endDate.takeIf(String::isNotBlank) }.maxOrNull()
+                val isGroupExpired = !groupEndDate.isNullOrBlank() && groupEndDate < today
                 UkiyoCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -255,6 +312,19 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                                     .border(1.dp, Sumi, RoundedCornerShape(4.dp))
                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
+                            if (isGroupExpired) {
+                                Text(
+                                    "Berakhir",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Washi,
+                                    modifier = Modifier
+                                        .background(Vermilion, RoundedCornerShape(4.dp))
+                                        .border(1.dp, Sumi, RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                         Text(
                             "+ Dompet",
@@ -270,19 +340,43 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Terpakai: ${formatIdr(g.totalSpent)}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = IndigoInk)
-                        Text(
-                            "${if (g.totalRemaining < 0) "Melebihi" else "Sisa"}: ${formatIdr(abs(g.totalRemaining))}",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (g.totalRemaining < 0) Vermilion else Prussian
-                        )
-                        Text("Batas: ${formatIdr(g.totalLimit)}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Sumi)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Terpakai", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text(formatIdr(g.totalSpent), fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = IndigoInk, maxLines = 1)
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(if (g.totalRemaining < 0) "Melebihi" else "Sisa", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text(
+                                formatIdr(abs(g.totalRemaining)),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (g.totalRemaining < 0) Vermilion else Prussian,
+                                maxLines = 1
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                            Text("Batas", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text(formatIdr(g.totalLimit), fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Sumi, maxLines = 1)
+                        }
                     }
                     Spacer(Modifier.height(6.dp))
                     UkiyoProgressBar(g.totalPercentage)
+                    if (!groupEndDate.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (isGroupExpired) "Berakhir pada: $groupEndDate" else "Berakhir: $groupEndDate",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = if (isGroupExpired) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isGroupExpired) Vermilion else IndigoInk
+                        )
+                    }
 
                     if (g.unallocatedSpent > 0) {
                         Spacer(Modifier.height(8.dp))
@@ -320,7 +414,33 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("${b.walletName} • ${b.budget.name}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Sumi, modifier = Modifier.weight(1f))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        val isItemExpired = b.budget.endDate.isNotBlank() && b.budget.endDate < today
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text("${b.walletName} • ${b.budget.name}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Sumi)
+                                            if (isItemExpired) {
+                                                Text(
+                                                    "Berakhir",
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Washi,
+                                                    modifier = Modifier
+                                                        .background(Vermilion, RoundedCornerShape(4.dp))
+                                                        .border(1.dp, Sumi, RoundedCornerShape(4.dp))
+                                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                        if (b.budget.endDate.isNotBlank()) {
+                                            Text(
+                                                "Berakhir: ${b.budget.endDate}",
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 10.sp,
+                                                color = if (isItemExpired) Vermilion else IndigoInk
+                                            )
+                                        }
+                                    }
                                     Row {
                                         IconButton(onClick = {
                                             editingBudget = b.budget
@@ -359,13 +479,29 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
     }
 
     if (showCatDialog) {
+        val dupExists = catName.trim().isNotEmpty() && categories.any {
+            it.name.trim().equals(catName.trim(), ignoreCase = true) && it.categoryType == catType
+        }
         AlertDialog(
             onDismissRequest = { showCatDialog = false },
             containerColor = WashiLight,
             title = { Text("Tambah Kategori", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Sumi) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = catName, onValueChange = { catName = it }, label = { Text("Nama Kategori") }, singleLine = true)
+                    OutlinedTextField(
+                        value = catName,
+                        onValueChange = { catName = it },
+                        label = { Text("Nama Kategori") },
+                        singleLine = true,
+                        isError = dupExists
+                    )
+                    if (dupExists) {
+                        Text(
+                            "Kategori dengan nama dan tipe ini sudah ada.",
+                            fontSize = 11.sp,
+                            color = Vermilion
+                        )
+                    }
                     val opts = listOf("expense" to "Pengeluaran", "income" to "Pendapatan")
                     UkiyoDropdownField(
                         label = "Tipe",
@@ -377,13 +513,17 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                 }
             },
             confirmButton = {
-                UkiyoButton(text = "Simpan", onClick = {
-                    val trimmed = catName.trim()
-                    if (trimmed.isNotEmpty()) {
-                        showCatDialog = false
-                        vm.saveCategory(trimmed, catType, if (catType == "income") "#003153" else "#E85D35")
+                UkiyoButton(
+                    text = "Simpan",
+                    enabled = catName.trim().isNotEmpty() && !dupExists,
+                    onClick = {
+                        val trimmed = catName.trim()
+                        if (trimmed.isNotEmpty() && !dupExists) {
+                            showCatDialog = false
+                            vm.saveCategory(trimmed, catType, if (catType == "income") "#003153" else "#E85D35")
+                        }
                     }
-                })
+                )
             },
             dismissButton = {
                 UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { showCatDialog = false })

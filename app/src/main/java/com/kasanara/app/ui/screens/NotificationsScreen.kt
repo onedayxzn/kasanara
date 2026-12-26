@@ -51,14 +51,19 @@ fun NotificationsDropdown(
     vm: KasanaraViewModel,
     onDismiss: () -> Unit,
     onOpenBillsTab: () -> Unit,
-    onOpenBudgetsTab: () -> Unit
+    onOpenBudgetsTab: () -> Unit,
+    onOpenDebtsTab: () -> Unit = {}
 ) {
     val upcomingBills by vm.upcomingBills.collectAsStateWithLifecycle()
     val groupedBudgets by vm.groupedBudgets.collectAsStateWithLifecycle()
+    val debtViews by vm.debtViews.collectAsStateWithLifecycle()
 
     val billAlerts = remember(upcomingBills) { upcomingBills.filter { it.daysLeft <= 7 } }
     val budgetAlerts = remember(groupedBudgets) {
         groupedBudgets.filter { it.totalPercentage >= 80 || it.totalRemaining < 0 || it.unallocatedSpent > 0 }
+    }
+    val debtAlerts = remember(debtViews) {
+        debtViews.filter { it.debt.status != "paid" && it.daysLeft != null && it.daysLeft <= 7 }
     }
 
     DropdownMenu(
@@ -86,9 +91,9 @@ fun NotificationsDropdown(
             )
             HorizontalDivider(thickness = 1.dp, color = Sumi)
 
-            if (billAlerts.isEmpty() && budgetAlerts.isEmpty()) {
+            if (billAlerts.isEmpty() && budgetAlerts.isEmpty() && debtAlerts.isEmpty()) {
                 Text(
-                    "Belum ada pemberitahuan. Semua tagihan dan anggaran aman.",
+                    "Belum ada pemberitahuan. Semua tagihan, anggaran, dan hutang aman.",
                     fontSize = 12.sp,
                     color = IndigoInk,
                     modifier = Modifier.padding(vertical = 8.dp)
@@ -156,6 +161,46 @@ fun NotificationsDropdown(
                             Text(msg, fontSize = 10.sp, color = IndigoInk)
                         }
                         Text("Cek", fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Prussian)
+                    }
+                }
+
+                debtAlerts.forEach { item ->
+                    val d = item.debt
+                    val days = item.daysLeft ?: 0L
+                    val urgent = days <= 0L
+                    val whenTxt = when {
+                        days < 0L -> "Telat ${abs(days)} hari"
+                        days == 0L -> "Jatuh tempo hari ini"
+                        else -> "$days hari lagi"
+                    }
+                    val label = if (d.debtType == "payable") "Hutang: ${d.personName}" else "Piutang: ${d.personName}"
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(if (urgent) Color(0xFFFDE8E2) else Color(0xFFF3DFBE), RoundedCornerShape(6.dp))
+                            .border(1.dp, Sumi, RoundedCornerShape(6.dp))
+                            .clickable {
+                                onDismiss()
+                                onOpenDebtsTab()
+                            }
+                            .padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .background(if (d.debtType == "payable") Vermilion else Prussian, RoundedCornerShape(5.dp))
+                                .border(1.dp, Sumi, RoundedCornerShape(5.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = null, tint = Washi, modifier = Modifier.size(13.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Sumi, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$whenTxt • Sisa ${formatIdr(item.remainingAmount)}", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                        }
+                        Text("Buka", fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Prussian)
                     }
                 }
             }

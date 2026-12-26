@@ -52,7 +52,46 @@ import com.kasanara.app.ui.theme.Washi
 import com.kasanara.app.ui.theme.WashiLight
 
 @Composable
-fun WalletsScreen(vm: KasanaraViewModel) {
+fun WalletsScreen(vm: KasanaraViewModel, initialTab: String = "wallets") {
+    var activeSection by remember(initialTab) { mutableStateOf(initialTab) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Washi)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            UkiyoButton(
+                text = "Saldo Dompet",
+                containerColor = if (activeSection == "wallets") Prussian else WashiLight,
+                contentColor = if (activeSection == "wallets") Washi else Sumi,
+                modifier = Modifier.weight(1f),
+                onClick = { activeSection = "wallets" }
+            )
+            UkiyoButton(
+                text = "Hutang",
+                containerColor = if (activeSection == "debts") Prussian else WashiLight,
+                contentColor = if (activeSection == "debts") Washi else Sumi,
+                modifier = Modifier.weight(1f),
+                onClick = { activeSection = "debts" }
+            )
+        }
+
+        if (activeSection == "debts") {
+            DebtsScreen(vm = vm)
+        } else {
+            WalletsContent(vm = vm)
+        }
+    }
+}
+
+@Composable
+private fun WalletsContent(vm: KasanaraViewModel) {
     val wallets by vm.wallets.collectAsStateWithLifecycle()
     val totalBalance by vm.totalBalance.collectAsStateWithLifecycle()
 

@@ -90,7 +90,6 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
     var filterWallet by remember { mutableStateOf("") }
     var filterStart by remember { mutableStateOf("") }
     var filterEnd by remember { mutableStateOf("") }
-    var displayLimit by remember { mutableIntStateOf(30) }
 
     val activeFilterCount = listOf(filterType, filterWallet, filterStart, filterEnd).count { it.isNotBlank() }
 
@@ -105,11 +104,7 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
         }
     }
 
-    LaunchedEffect(searchQuery, filterType, filterWallet, filterStart, filterEnd) {
-        displayLimit = 30
-    }
-
-    val visibleList = remember(filtered, displayLimit) { filtered.take(displayLimit) }
+    val visibleList = remember(filtered) { filtered.take(30) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -293,7 +288,14 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
                     UkiyoCard(contentPadding = PaddingValues(12.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val typeOpts = listOf("" to "Semua Tipe", "expense" to "Pengeluaran", "income" to "Pendapatan", "transfer" to "Transfer")
+                                val typeOpts = listOf(
+                                    "" to "Semua Tipe",
+                                    "expense" to "Pengeluaran",
+                                    "income" to "Pendapatan",
+                                    "transfer" to "Transfer",
+                                    "debt_in" to "Hutang (+)",
+                                    "debt_out" to "Hutang (-)"
+                                )
                                 UkiyoDropdownField(
                                     label = "Tipe",
                                     selectedText = typeOpts.firstOrNull { it.first == filterType }?.second ?: "Semua Tipe",
@@ -351,14 +353,19 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
                 val wName = walletMap[tx.wallet]?.name ?: "-"
                 val cName = tx.category?.let { categoryMap[it]?.name } ?: "-"
                 val amtColor = when (tx.transactionType) {
-                    "income" -> Prussian
+                    "income", "debt_in" -> Prussian
                     "transfer" -> Ochre
                     else -> Vermilion
                 }
                 val prefix = when (tx.transactionType) {
-                    "income" -> "+"
-                    "expense" -> "-"
+                    "income", "debt_in" -> "+"
+                    "expense", "debt_out" -> "-"
                     else -> ""
+                }
+                val subMeta = when (tx.transactionType) {
+                    "transfer" -> "${tx.date} • $wName"
+                    "debt_in", "debt_out" -> "${tx.date} • $wName • Hutang/Piutang"
+                    else -> "${tx.date} • $wName • $cName"
                 }
                 UkiyoCard(contentPadding = PaddingValues(12.dp)) {
                     Row(
@@ -376,7 +383,7 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                "${tx.date} • $wName${if (tx.transactionType != "transfer") " • $cName" else ""}",
+                                subMeta,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
                                 color = IndigoInk
@@ -416,13 +423,30 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
 
             if (filtered.size > visibleList.size) {
                 item {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        UkiyoButton(
-                            text = "Tampilkan 30 transaksi berikutnya (tersisa ${filtered.size - visibleList.size})",
-                            containerColor = WashiLight,
-                            contentColor = Sumi,
-                            onClick = { displayLimit += 30 }
-                        )
+                    UkiyoCard(contentPadding = PaddingValues(12.dp)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Menampilkan 30 transaksi terbaru dari ${filtered.size}. Lihat transaksi lainnya melalui Mutasi.",
+                                fontSize = 12.sp,
+                                color = IndigoInk
+                            )
+                            UkiyoButton(
+                                text = "Buka Mutasi",
+                                containerColor = Prussian,
+                                onClick = {
+                                    mutasiStatus = ""
+                                    mutasiWallet = filterWallet
+                                    mutasiType = filterType
+                                    if (filterStart.isNotBlank()) mutasiStart = filterStart
+                                    if (filterEnd.isNotBlank()) mutasiEnd = filterEnd
+                                    showMutasiDialog = true
+                                }
+                            )
+                        }
                     }
                 }
             }
