@@ -9,7 +9,7 @@
 <br />
 
 
-<h3>Aplikasi pencatatan kas, anggaran, tagihan, dan hutang/piutang untuk Android bergaya <em>Ukiyo-e</em></h3>
+<h3>Aplikasi pencatatan kas, anggaran, tagihan, dan hutang/piutang untuk Android</h3>
 
 <p>
   <a href="https://github.com/onedayxzn/kasanara/releases/latest">
