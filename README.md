@@ -1,6 +1,6 @@
 
 
-https://github.com/user-attachments/assets/84ff66ae-4759-4ee6-982a-3f2dbcdadeb2
+
 
 <div align="center">
 
@@ -44,12 +44,7 @@ https://github.com/user-attachments/assets/84ff66ae-4759-4ee6-982a-3f2dbcdadeb2
 
 <div align="center">
 
-<a href="https://github.com/onedayxzn/kasanara/raw/master/docs/images/kasanara_promo.mp4">
-  <img src="./docs/images/promo_poster.png" alt="Tonton Video Promo Kasanara (HD MP4)" width="100%" />
-</a>
-
-<br />
-<sub>▶️ <a href="./docs/images/kasanara_promo.mp4"><strong>Tonton Video Promo HD (1280×720 MP4, 18 detik)</strong></a></sub>
+https://github.com/user-attachments/assets/84ff66ae-4759-4ee6-982a-3f2dbcdadeb2
 
 </div>
 
