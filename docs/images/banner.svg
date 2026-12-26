@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Kasanara — Offline-First Personal Finance &amp; Budgeting for Android">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#002642"/>
+      <stop offset="60%" stop-color="#003153"/>
+      <stop offset="100%" stop-color="#1A4563"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#F4EAD5" fill-opacity="0.08"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer card frame -->
+  <rect x="6" y="6" width="1188" height="308" rx="18" fill="url(#bg)" stroke="#1C1B1A" stroke-width="5"/>
+  <rect x="6" y="6" width="1188" height="308" rx="18" fill="url(#dots)"/>
+
+  <!-- Decorative Ukiyo-e sun & clouds -->
+  <circle cx="1010" cy="128" r="78" fill="#E85D35" opacity="0.92"/>
+  <circle cx="1010" cy="128" r="78" fill="none" stroke="#F4EAD5" stroke-width="2" opacity="0.35"/>
+
+  <!-- Subtle wave layers (bottom) -->
+  <path d="M8,248 Q160,204 320,248 T640,248 T960,248 T1192,238 L1192,312 L8,312 Z" fill="#F4EAD5" fill-opacity="0.09"/>
+  <path d="M8,268 Q200,232 390,268 T780,268 T1192,258 L1192,312 L8,312 Z" fill="#F4EAD5" fill-opacity="0.14"/>
+  <path d="M8,290 Q180,268 360,290 T720,290 T1192,282 L1192,312 L8,312 Z" fill="#E85D35" fill-opacity="0.26"/>
+
+  <!-- Right-side geometric ledger/wave motif -->
+  <g transform="translate(945,78)">
+    <rect x="0" y="0" width="130" height="100" rx="12" fill="#F4EAD5" stroke="#1C1B1A" stroke-width="3.5"/>
+    <rect x="14" y="16" width="44" height="10" rx="4" fill="#003153"/>
+    <rect x="14" y="34" width="102" height="8" rx="4" fill="#CC7722"/>
+    <rect x="14" y="50" width="76" height="8" rx="4" fill="#E85D35"/>
+    <rect x="14" y="66" width="90" height="16" rx="5" fill="#003153" fill-opacity="0.16"/>
+    <circle cx="102" cy="21" r="7" fill="#E85D35"/>
+  </g>
+
+  <!-- Left brand icon box -->
+  <g transform="translate(82,88)">
+    <rect x="4" y="4" width="76" height="76" rx="14" fill="#1C1B1A"/>
+    <rect x="0" y="0" width="76" height="76" rx="14" fill="#E85D35" stroke="#1C1B1A" stroke-width="3"/>
+    <!-- Minimalist bank/temple icon -->
+    <polygon points="38,16 14,30 62,30" fill="#F4EAD5"/>
+    <rect x="19" y="34" width="7" height="20" rx="1.5" fill="#F4EAD5"/>
+    <rect x="34.5" y="34" width="7" height="20" rx="1.5" fill="#F4EAD5"/>
+    <rect x="50" y="34" width="7" height="20" rx="1.5" fill="#F4EAD5"/>
+    <rect x="14" y="57" width="48" height="6" rx="2" fill="#F4EAD5"/>
+  </g>
+
+  <!-- Title & tagline -->
+  <text x="184" y="138" font-family="Georgia, 'Times New Roman', serif" font-size="64" font-weight="700" fill="#F4EAD5" letter-spacing="1.5">Kasanara</text>
+  <text x="186" y="176" font-family="'Courier New', monospace" font-size="18" font-weight="700" fill="#F3DFBE" letter-spacing="0.8">OFFLINE-FIRST • KAS, ANGGARAN &amp; HUTANG/PIUTANG</text>
+  <text x="186" y="210" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" fill="#F4EAD5" fill-opacity="0.88">Catat keuangan harian tanpa login, kelola cicilan &amp; tagihan, sinkron 2 arah ke Google Sheets.</text>
+
+  <!-- Bottom-left accent strip -->
+  <rect x="82" y="242" width="120" height="5" rx="2.5" fill="#E85D35"/>
+  <rect x="210" y="242" width="48" height="5" rx="2.5" fill="#CC7722"/>
+  <rect x="266" y="242" width="24" height="5" rx="2.5" fill="#F4EAD5"/>
+</svg>
