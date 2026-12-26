@@ -10,7 +10,9 @@ data class BackupPayload(
     val categories: List<BackupCategory> = emptyList(),
     val budgets: List<BackupBudget> = emptyList(),
     val transactions: List<BackupTransaction> = emptyList(),
-    val bills: List<BackupBill> = emptyList()
+    val bills: List<BackupBill> = emptyList(),
+    val debts: List<BackupDebt> = emptyList(),
+    @SerialName("debt_payments") val debtPayments: List<BackupDebtPayment> = emptyList()
 )
 
 @Serializable
@@ -81,6 +83,42 @@ data class BackupBill(
     val notes: String = "",
     @SerialName("is_paid") val isPaid: Boolean = false,
     @SerialName("last_paid_at") val lastPaidAt: String? = null,
+    @SerialName("is_deleted") val isDeleted: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String = ""
+)
+
+@Serializable
+data class BackupDebt(
+    val id: String,
+    @SerialName("debt_type") val debtType: String = "payable",
+    @SerialName("person_name") val personName: String = "",
+    val title: String = "",
+    @SerialName("total_amount") val totalAmount: Double = 0.0,
+    @SerialName("paid_amount") val paidAmount: Double = 0.0,
+    val date: String = "",
+    @SerialName("due_date") val dueDate: String = "",
+    val wallet: String = "",
+    @SerialName("affect_wallet") val affectWallet: Boolean = false,
+    val status: String = "unpaid",
+    @SerialName("is_installment") val isInstallment: Boolean = false,
+    @SerialName("installment_frequency") val installmentFrequency: String = "none",
+    @SerialName("installment_count") val installmentCount: Int = 0,
+    val notes: String = "",
+    @SerialName("initial_tx_id") val initialTxId: String? = null,
+    @SerialName("is_deleted") val isDeleted: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String = ""
+)
+
+@Serializable
+data class BackupDebtPayment(
+    val id: String,
+    @SerialName("debt_id") val debtId: String,
+    val amount: Double = 0.0,
+    val date: String = "",
+    val wallet: String = "",
+    @SerialName("affect_wallet") val affectWallet: Boolean = true,
+    val notes: String = "",
+    @SerialName("transaction_id") val transactionId: String? = null,
     @SerialName("is_deleted") val isDeleted: Boolean = false,
     @SerialName("updated_at") val updatedAt: String = ""
 )

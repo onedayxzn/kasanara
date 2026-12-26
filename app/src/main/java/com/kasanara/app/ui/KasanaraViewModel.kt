@@ -11,11 +11,15 @@ import androidx.lifecycle.viewModelScope
 import com.kasanara.app.data.db.BillEntity
 import com.kasanara.app.data.db.BudgetEntity
 import com.kasanara.app.data.db.CategoryEntity
+import com.kasanara.app.data.db.DebtEntity
+import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.KasanaraDatabase
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
 import com.kasanara.app.data.repository.BudgetProgress
 import com.kasanara.app.data.repository.BudgetingRepository
+import com.kasanara.app.data.repository.DebtItemView
+import com.kasanara.app.data.repository.DebtSummary
 import com.kasanara.app.data.repository.DomainCalculations
 import com.kasanara.app.data.repository.GroupedBudget
 import com.kasanara.app.data.repository.UpcomingBill
@@ -65,6 +69,12 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
     val bills: StateFlow<List<BillEntity>> = repo.billsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val debts: StateFlow<List<DebtEntity>> = repo.debtsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val debtPayments: StateFlow<List<DebtPaymentEntity>> = repo.debtPaymentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val totalBalance: StateFlow<Double> = wallets
         .map { list -> list.filter { it.isActive }.sumOf { it.currentBalance } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
@@ -91,9 +101,24 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         .map { list -> list.count { it.daysLeft <= 3L } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val debtViews: StateFlow<List<DebtItemView>> = combine(
+        debts, debtPayments, wallets
+    ) { d, p, w ->
+        DomainCalculations.buildDebtViews(d, p, w)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val debtSummary: StateFlow<DebtSummary> = debts
+        .map { DomainCalculations.computeDebtSummary(it) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            DebtSummary(0.0, 0.0, 0.0, 0, 0, 0)
+        )
+
     init {
         viewModelScope.launch {
             repo.seedDefaultsIfEmpty()
+            repo.deduplicateCategories()
             BillReminderScheduler.resyncAll(getApplication(), db.billDao().getActive())
             scheduleAutoSync(immediate = true)
         }
@@ -157,10 +182,11 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun saveCategory(name: String, categoryType: String, color: String) {
+    fun saveCategory(name: String, categoryType: String, color: String, onResult: ((Boolean) -> Unit)? = null) {
         viewModelScope.launch {
-            repo.saveCategory(name, categoryType, color)
-            scheduleAutoSync()
+            val created = repo.saveCategory(name, categoryType, color)
+            if (created) scheduleAutoSync()
+            onResult?.invoke(created)
         }
     }
 
@@ -268,6 +294,55 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val updated = repo.payBill(bill, walletId, paidDate)
             BillReminderScheduler.schedule(getApplication(), updated)
+            scheduleAutoSync()
+        }
+    }
+
+    fun saveDebt(
+        debtType: String,
+        personName: String,
+        title: String,
+        totalAmount: Double,
+        date: String,
+        dueDate: String,
+        wallet: String,
+        affectWallet: Boolean,
+        isInstallment: Boolean,
+        installmentFrequency: String,
+        installmentCount: Int,
+        notes: String,
+        existingId: String? = null
+    ) {
+        viewModelScope.launch {
+            repo.saveDebt(debtType, personName, title, totalAmount, date, dueDate, wallet, affectWallet, isInstallment, installmentFrequency, installmentCount, notes, existingId)
+            scheduleAutoSync()
+        }
+    }
+
+    fun recordDebtPayment(
+        debt: DebtEntity,
+        amount: Double,
+        date: String,
+        wallet: String,
+        affectWallet: Boolean,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            repo.recordDebtPayment(debt, amount, date, wallet, affectWallet, notes)
+            scheduleAutoSync()
+        }
+    }
+
+    fun deleteDebtPayment(paymentId: String) {
+        viewModelScope.launch {
+            repo.deleteDebtPayment(paymentId)
+            scheduleAutoSync()
+        }
+    }
+
+    fun deleteDebt(id: String) {
+        viewModelScope.launch {
+            repo.deleteDebt(id)
             scheduleAutoSync()
         }
     }

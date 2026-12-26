@@ -2,12 +2,16 @@ package com.kasanara.app.data.sync
 
 import android.content.Context
 import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.room.withTransaction
 import com.kasanara.app.BuildConfig
 import com.kasanara.app.data.db.BudgetEntity
 import com.kasanara.app.data.db.CategoryEntity
+import com.kasanara.app.data.db.DebtEntity
+import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.KasanaraDatabase
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
@@ -30,9 +34,14 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
+import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 data class GoogleSheetsConfig(
     val clientId: String,
@@ -58,18 +67,64 @@ class GoogleSheetsSyncService(context: Context) {
         private const val SCOPE = "https://www.googleapis.com/auth/drive.file"
         private const val DRIVE_API = "https://www.googleapis.com/drive/v3/files"
         private const val SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets"
+        private const val KEYSTORE_ALIAS = "kasanara_oauth_key"
+        private const val ENC_PREFIX = "enc:"
 
         private val WALLET_COLS = listOf("id", "name", "wallet_type", "currency", "initial_balance", "current_balance", "is_deleted", "updated_at")
         private val CAT_COLS = listOf("id", "name", "category_type", "color", "is_deleted", "updated_at")
         private val BUDGET_COLS = listOf("id", "name", "category", "wallet", "amount_limit", "period", "start_date", "end_date", "is_deleted", "updated_at")
         private val TX_COLS = listOf("id", "transaction_type", "amount", "date", "description", "wallet", "target_wallet", "category", "budget", "is_deleted", "updated_at")
+        private val DEBT_COLS = listOf("id", "debt_type", "person_name", "title", "total_amount", "paid_amount", "date", "due_date", "wallet", "affect_wallet", "status", "is_installment", "installment_frequency", "installment_count", "notes", "initial_tx_id", "is_deleted", "updated_at")
+        private val DEBT_PAYMENT_COLS = listOf("id", "debt_id", "amount", "date", "wallet", "affect_wallet", "notes", "transaction_id", "is_deleted", "updated_at")
+    }
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(KEYSTORE_ALIAS, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            KEYSTORE_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        gen.init(spec)
+        return gen.generateKey()
+    }
+
+    private fun encryptSecret(plain: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        val ct = Base64.encodeToString(cipher.doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+        return "$ENC_PREFIX$iv:$ct"
+    }
+
+    private fun readSecret(key: String): String {
+        val stored = prefs.getString(key, "") ?: ""
+        if (stored.isBlank()) return ""
+        if (!stored.startsWith(ENC_PREFIX)) return stored
+        return runCatching {
+            val parts = stored.removePrefix(ENC_PREFIX).split(":", limit = 2)
+            if (parts.size != 2) return ""
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val ct = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8)
+        }.getOrDefault("")
+    }
+
+    private fun putSecret(editor: android.content.SharedPreferences.Editor, key: String, value: String) {
+        if (value.isBlank()) editor.remove(key) else editor.putString(key, encryptSecret(value))
     }
 
     fun getConfig(): GoogleSheetsConfig = GoogleSheetsConfig(
         clientId = (prefs.getString("client_id", "") ?: "").ifBlank { BuildConfig.GOOGLE_CLIENT_ID },
         spreadsheetId = prefs.getString("spreadsheet_id", "") ?: "",
-        isConnected = !prefs.getString("access_token", "").isNullOrBlank() ||
-            !prefs.getString("refresh_token", "").isNullOrBlank(),
+        isConnected = readSecret("access_token").isNotBlank() || readSecret("refresh_token").isNotBlank(),
         autoSync = prefs.getBoolean("auto_sync", true)
     )
 
@@ -85,6 +140,8 @@ class GoogleSheetsSyncService(context: Context) {
         prefs.edit()
             .remove("access_token")
             .remove("refresh_token")
+            .remove("pkce_verifier")
+            .remove("oauth_state")
             .remove("expires_at")
             .apply()
     }
@@ -94,17 +151,24 @@ class GoogleSheetsSyncService(context: Context) {
         require(cid.isNotBlank()) { "Konfigurasi Google Client ID belum diisi oleh pengembang." }
         saveConfig(clientId = cid)
 
-        val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val rng = SecureRandom()
+        val bytes = ByteArray(32).also { rng.nextBytes(it) }
         val verifier = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        val stateBytes = ByteArray(24).also { rng.nextBytes(it) }
+        val state = Base64.encodeToString(stateBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
         val challenge = Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-        prefs.edit().putString("pkce_verifier", verifier).apply()
+        prefs.edit().apply {
+            putSecret(this, "pkce_verifier", verifier)
+            putSecret(this, "oauth_state", state)
+        }.apply()
 
         val authUri = Uri.parse("https://accounts.google.com/o/oauth2/v2/auth").buildUpon()
             .appendQueryParameter("client_id", cid)
             .appendQueryParameter("redirect_uri", REDIRECT_URI)
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("scope", SCOPE)
+            .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "S256")
             .appendQueryParameter("access_type", "offline")
@@ -116,11 +180,18 @@ class GoogleSheetsSyncService(context: Context) {
 
     suspend fun handleOAuthRedirect(uri: Uri): Boolean = withContext(Dispatchers.IO) {
         if (uri.scheme != "com.kasanara.app") return@withContext false
+        val expectedState = readSecret("oauth_state")
+        val verifier = readSecret("pkce_verifier")
+        prefs.edit().remove("oauth_state").remove("pkce_verifier").apply()
+
         val error = uri.getQueryParameter("error")
-        if (!error.isNullOrBlank()) throw IllegalStateException("Login Google dibatalkan: $error")
+        if (!error.isNullOrBlank()) throw IllegalStateException("Login Google dibatalkan.")
+        val returnedState = uri.getQueryParameter("state") ?: ""
+        if (expectedState.isBlank() || returnedState != expectedState) {
+            throw IllegalStateException("Sesi OAuth tidak valid. Silakan ulangi login Google.")
+        }
         val code = uri.getQueryParameter("code") ?: throw IllegalStateException("Kode otorisasi tidak ditemukan.")
         val cid = prefs.getString("client_id", "") ?: ""
-        val verifier = prefs.getString("pkce_verifier", "") ?: ""
         require(cid.isNotBlank() && verifier.isNotBlank()) { "Sesi OAuth kedaluwarsa, silakan ulangi." }
 
         val body = FormBody.Builder()
@@ -134,7 +205,7 @@ class GoogleSheetsSyncService(context: Context) {
         val req = Request.Builder().url("https://oauth2.googleapis.com/token").post(body).build()
         client.newCall(req).execute().use { resp ->
             val raw = resp.body?.string() ?: ""
-            if (!resp.isSuccessful) throw IllegalStateException("Gagal tukar token (${resp.code}): $raw")
+            if (!resp.isSuccessful) throw IllegalStateException("Gagal menukar token Google (${resp.code}).")
             saveTokenJson(json.parseToJsonElement(raw).jsonObject)
         }
         true
@@ -145,18 +216,18 @@ class GoogleSheetsSyncService(context: Context) {
         val refresh = obj["refresh_token"]?.jsonPrimitive?.content
         val expiresIn = obj["expires_in"]?.jsonPrimitive?.content?.toLongOrNull() ?: 3600L
         prefs.edit().apply {
-            if (!access.isNullOrBlank()) putString("access_token", access)
-            if (!refresh.isNullOrBlank()) putString("refresh_token", refresh)
+            if (!access.isNullOrBlank()) putSecret(this, "access_token", access)
+            if (!refresh.isNullOrBlank()) putSecret(this, "refresh_token", refresh)
             putLong("expires_at", System.currentTimeMillis() + expiresIn * 1000L - 30_000L)
         }.apply()
     }
 
     private fun getValidAccessToken(): String {
-        val access = prefs.getString("access_token", "") ?: ""
+        val access = readSecret("access_token")
         val expiresAt = prefs.getLong("expires_at", 0L)
         if (access.isNotBlank() && System.currentTimeMillis() < expiresAt) return access
 
-        val refresh = prefs.getString("refresh_token", "") ?: ""
+        val refresh = readSecret("refresh_token")
         val cid = prefs.getString("client_id", "") ?: ""
         if (refresh.isBlank() || cid.isBlank()) {
             throw IllegalStateException("Sesi Google berakhir. Silakan hubungkan ulang akun Google.")
@@ -203,7 +274,7 @@ class GoogleSheetsSyncService(context: Context) {
         val createBody = buildJsonObject {
             put("properties", buildJsonObject { put("title", "Kasanara - Data") })
             put("sheets", buildJsonArray {
-                listOf("Wallets", "Categories", "Budgets", "Transactions").forEach { title ->
+                listOf("Wallets", "Categories", "Budgets", "Transactions", "Debts", "DebtPayments").forEach { title ->
                     add(buildJsonObject { put("properties", buildJsonObject { put("title", title) }) })
                 }
             })
@@ -216,12 +287,45 @@ class GoogleSheetsSyncService(context: Context) {
             .build()
         client.newCall(createReq).execute().use { resp ->
             val raw = resp.body?.string() ?: ""
-            if (!resp.isSuccessful) throw IllegalStateException("Gagal membuat Spreadsheet (${resp.code}): $raw")
+            if (!resp.isSuccessful) throw IllegalStateException("Gagal membuat Spreadsheet (${resp.code}).")
             val newId = json.parseToJsonElement(raw).jsonObject["spreadsheetId"]?.jsonPrimitive?.content
                 ?: throw IllegalStateException("ID Spreadsheet tidak diterima.")
             saveConfig(spreadsheetId = newId)
             return newId
         }
+    }
+
+    private fun ensureSheetTabs(token: String, sheetId: String, requiredTabs: List<String>) {
+        val metaReq = Request.Builder()
+            .url("$SHEETS_API/$sheetId?fields=sheets.properties.title")
+            .addHeader("Authorization", "Bearer $token")
+            .build()
+        val existingTitles = client.newCall(metaReq).execute().use { resp ->
+            if (!resp.isSuccessful) return
+            val obj = json.parseToJsonElement(resp.body?.string() ?: "{}").jsonObject
+            obj["sheets"]?.jsonArray
+                ?.mapNotNull { it.jsonObject["properties"]?.jsonObject?.get("title")?.jsonPrimitive?.content }
+                ?.toSet() ?: emptySet()
+        }
+        val missing = requiredTabs.filter { !existingTitles.contains(it) }
+        if (missing.isEmpty()) return
+        val body = buildJsonObject {
+            put("requests", buildJsonArray {
+                missing.forEach { title ->
+                    add(buildJsonObject {
+                        put("addSheet", buildJsonObject {
+                            put("properties", buildJsonObject { put("title", title) })
+                        })
+                    })
+                }
+            })
+        }.toString().toRequestBody("application/json".toMediaType())
+        val req = Request.Builder()
+            .url("$SHEETS_API/$sheetId:batchUpdate")
+            .post(body)
+            .addHeader("Authorization", "Bearer $token")
+            .build()
+        client.newCall(req).execute().close()
     }
 
     private fun readSheetRows(token: String, sheetId: String, tab: String): List<List<String>> {
@@ -269,6 +373,7 @@ class GoogleSheetsSyncService(context: Context) {
     suspend fun syncTwoWay(db: KasanaraDatabase): SyncResult = withContext(Dispatchers.IO) {
         val token = getValidAccessToken()
         val sheetId = ensureSpreadsheet(token)
+        ensureSheetTabs(token, sheetId, listOf("Debts", "DebtPayments"))
         var pulled = 0
         var pushed = 0
 
@@ -303,8 +408,8 @@ class GoogleSheetsSyncService(context: Context) {
                 updatedAt = r.getOrNull(5)?.ifBlank { now } ?: now
             )
         }
-        val localCats = db.categoryDao().getActive()
-        val mergedCats = mergeByUpdatedAt(localCats, remoteCats, { it.id }, { it.updatedAt }) { pulled++ }
+        val localCats = db.categoryDao().getAll()
+        val mergedCatsRaw = mergeByUpdatedAt(localCats, remoteCats, { it.id }, { it.updatedAt }) { pulled++ }
 
         // 3. Budgets
         val remoteBudgets = readSheetRows(token, sheetId, "Budgets").drop(1).mapNotNull { r ->
@@ -345,20 +450,100 @@ class GoogleSheetsSyncService(context: Context) {
         val localTxs = db.transactionDao().getActive()
         val mergedTxs = mergeByUpdatedAt(localTxs, remoteTxs, { it.id }, { it.updatedAt }) { pulled++ }
 
+        // 5. Debts
+        val remoteDebts = readSheetRows(token, sheetId, "Debts").drop(1).mapNotNull { r ->
+            val id = r.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val total = parseNum(r.getOrNull(4))
+            val paid = parseNum(r.getOrNull(5))
+            DebtEntity(
+                id = id,
+                debtType = r.getOrNull(1)?.ifBlank { "payable" } ?: "payable",
+                personName = r.getOrNull(2) ?: "",
+                title = r.getOrNull(3) ?: "",
+                totalAmount = total,
+                paidAmount = paid,
+                date = r.getOrNull(6) ?: "",
+                dueDate = r.getOrNull(7) ?: "",
+                wallet = r.getOrNull(8) ?: "",
+                affectWallet = r.getOrNull(9).equals("true", ignoreCase = true),
+                status = r.getOrNull(10)?.ifBlank { DomainCalculations.computeDebtStatus(total, paid) }
+                    ?: DomainCalculations.computeDebtStatus(total, paid),
+                isInstallment = r.getOrNull(11).equals("true", ignoreCase = true),
+                installmentFrequency = r.getOrNull(12)?.ifBlank { "none" } ?: "none",
+                installmentCount = parseNum(r.getOrNull(13)).toInt(),
+                notes = r.getOrNull(14) ?: "",
+                initialTxId = r.getOrNull(15)?.takeIf { it.isNotBlank() },
+                isDeleted = r.getOrNull(16).equals("true", ignoreCase = true),
+                updatedAt = r.getOrNull(17)?.ifBlank { now } ?: now
+            )
+        }
+        val localDebts = db.debtDao().getActive()
+        val mergedDebts = mergeByUpdatedAt(localDebts, remoteDebts, { it.id }, { it.updatedAt }) { pulled++ }
+
+        // 6. DebtPayments
+        val remoteDebtPayments = readSheetRows(token, sheetId, "DebtPayments").drop(1).mapNotNull { r ->
+            val id = r.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            DebtPaymentEntity(
+                id = id,
+                debtId = r.getOrNull(1) ?: return@mapNotNull null,
+                amount = parseNum(r.getOrNull(2)),
+                date = r.getOrNull(3) ?: "",
+                wallet = r.getOrNull(4) ?: "",
+                affectWallet = r.getOrNull(5).equals("true", ignoreCase = true),
+                notes = r.getOrNull(6) ?: "",
+                transactionId = r.getOrNull(7)?.takeIf { it.isNotBlank() },
+                isDeleted = r.getOrNull(8).equals("true", ignoreCase = true),
+                updatedAt = r.getOrNull(9)?.ifBlank { now } ?: now
+            )
+        }
+        val localDebtPayments = db.debtPaymentDao().getActive()
+        val mergedDebtPayments = mergeByUpdatedAt(localDebtPayments, remoteDebtPayments, { it.id }, { it.updatedAt }) { pulled++ }
+
         val recalcWallets = DomainCalculations.recalculateWalletBalances(mergedWallets, mergedTxs, now)
+
+        val usageCounts = HashMap<String, Int>()
+        mergedTxs.filter { !it.isDeleted }.forEach { tx ->
+            tx.category?.takeIf { it.isNotBlank() }?.let { usageCounts[it] = (usageCounts[it] ?: 0) + 1 }
+        }
+        mergedBudgets.filter { !it.isDeleted }.forEach { b ->
+            if (b.category.isNotBlank()) usageCounts[b.category] = (usageCounts[b.category] ?: 0) + 1
+        }
+        val dedupPlan = DomainCalculations.planCategoryDeduplication(mergedCatsRaw, usageCounts)
+        val mergedCats = if (dedupPlan.remap.isEmpty()) {
+            mergedCatsRaw
+        } else {
+            mergedCatsRaw.map { c ->
+                if (dedupPlan.remap.containsKey(c.id)) c.copy(isDeleted = true, updatedAt = now) else c
+            }
+        }
+        val remappedBudgets = if (dedupPlan.remap.isEmpty()) mergedBudgets else mergedBudgets.map { b ->
+            val mapped = dedupPlan.remap[b.category]
+            if (mapped != null) b.copy(category = mapped, updatedAt = now) else b
+        }
+        val remappedTxs = if (dedupPlan.remap.isEmpty()) mergedTxs else mergedTxs.map { tx ->
+            val mapped = tx.category?.let { dedupPlan.remap[it] }
+            if (mapped != null) tx.copy(category = mapped, updatedAt = now) else tx
+        }
 
         db.withTransaction {
             db.walletDao().upsertAll(recalcWallets)
             db.categoryDao().upsertAll(mergedCats)
-            db.budgetDao().upsertAll(mergedBudgets)
-            db.transactionDao().upsertAll(mergedTxs)
+            db.budgetDao().upsertAll(remappedBudgets)
+            db.transactionDao().upsertAll(remappedTxs)
+            db.debtDao().upsertAll(mergedDebts)
+            db.debtPaymentDao().upsertAll(mergedDebtPayments)
+            for ((oldId, targetId) in dedupPlan.remap) {
+                db.billDao().remapCategory(oldId, targetId, now)
+            }
         }
 
         // Push merged active rows to Google Sheets
         val activeW = recalcWallets.filter { !it.isDeleted }
         val activeC = mergedCats.filter { !it.isDeleted }
-        val activeB = mergedBudgets.filter { !it.isDeleted }
-        val activeT = mergedTxs.filter { !it.isDeleted }
+        val activeB = remappedBudgets.filter { !it.isDeleted }
+        val activeT = remappedTxs.filter { !it.isDeleted }
+        val activeD = mergedDebts.filter { !it.isDeleted }
+        val activeDP = mergedDebtPayments.filter { !it.isDeleted }
 
         writeSheetRows(token, sheetId, "Wallets", WALLET_COLS, activeW.map {
             listOf(it.id, it.name, it.walletType, it.currency, it.initialBalance.toString(), it.currentBalance.toString(), it.isDeleted.toString(), it.updatedAt)
@@ -372,7 +557,13 @@ class GoogleSheetsSyncService(context: Context) {
         writeSheetRows(token, sheetId, "Transactions", TX_COLS, activeT.map {
             listOf(it.id, it.transactionType, it.amount.toString(), it.date, it.description, it.wallet, it.targetWallet ?: "", it.category ?: "", it.budget ?: "", it.isDeleted.toString(), it.updatedAt)
         })
-        pushed = activeW.size + activeC.size + activeB.size + activeT.size
+        writeSheetRows(token, sheetId, "Debts", DEBT_COLS, activeD.map {
+            listOf(it.id, it.debtType, it.personName, it.title, it.totalAmount.toString(), it.paidAmount.toString(), it.date, it.dueDate, it.wallet, it.affectWallet.toString(), it.status, it.isInstallment.toString(), it.installmentFrequency, it.installmentCount.toString(), it.notes, it.initialTxId ?: "", it.isDeleted.toString(), it.updatedAt)
+        })
+        writeSheetRows(token, sheetId, "DebtPayments", DEBT_PAYMENT_COLS, activeDP.map {
+            listOf(it.id, it.debtId, it.amount.toString(), it.date, it.wallet, it.affectWallet.toString(), it.notes, it.transactionId ?: "", it.isDeleted.toString(), it.updatedAt)
+        })
+        pushed = activeW.size + activeC.size + activeB.size + activeT.size + activeD.size + activeDP.size
 
         SyncResult(pushed = pushed, pulled = pulled, spreadsheetId = sheetId)
     }

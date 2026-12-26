@@ -35,6 +35,9 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE is_deleted = 0")
     suspend fun getActive(): List<CategoryEntity>
 
+    @Query("SELECT * FROM categories")
+    suspend fun getAll(): List<CategoryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: CategoryEntity)
 
@@ -61,6 +64,9 @@ interface BudgetDao {
 
     @Query("UPDATE budgets SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: String, updatedAt: String)
+
+    @Query("UPDATE budgets SET category = :targetId, updated_at = :updatedAt WHERE category = :oldId")
+    suspend fun remapCategory(oldId: String, targetId: String, updatedAt: String)
 }
 
 @Dao
@@ -79,6 +85,9 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: String, updatedAt: String)
+
+    @Query("UPDATE transactions SET category = :targetId, updated_at = :updatedAt WHERE category = :oldId")
+    suspend fun remapCategory(oldId: String, targetId: String, updatedAt: String)
 }
 
 @Dao
@@ -97,4 +106,55 @@ interface BillDao {
 
     @Query("UPDATE bills SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: String, updatedAt: String)
+
+    @Query("UPDATE bills SET category = :targetId, updated_at = :updatedAt WHERE category = :oldId")
+    suspend fun remapCategory(oldId: String, targetId: String, updatedAt: String)
+}
+
+@Dao
+interface DebtDao {
+    @Query("SELECT * FROM debts WHERE is_deleted = 0 ORDER BY CASE WHEN status = 'paid' THEN 1 ELSE 0 END ASC, CASE WHEN due_date = '' THEN 1 ELSE 0 END ASC, due_date ASC, updated_at DESC")
+    fun observeAll(): Flow<List<DebtEntity>>
+
+    @Query("SELECT * FROM debts WHERE is_deleted = 0")
+    suspend fun getActive(): List<DebtEntity>
+
+    @Query("SELECT * FROM debts WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): DebtEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: DebtEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<DebtEntity>)
+
+    @Query("UPDATE debts SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: String)
+}
+
+@Dao
+interface DebtPaymentDao {
+    @Query("SELECT * FROM debt_payments WHERE is_deleted = 0 ORDER BY date DESC, updated_at DESC")
+    fun observeAll(): Flow<List<DebtPaymentEntity>>
+
+    @Query("SELECT * FROM debt_payments WHERE is_deleted = 0")
+    suspend fun getActive(): List<DebtPaymentEntity>
+
+    @Query("SELECT * FROM debt_payments WHERE is_deleted = 0 AND debt_id = :debtId ORDER BY date DESC, updated_at DESC")
+    suspend fun getByDebtId(debtId: String): List<DebtPaymentEntity>
+
+    @Query("SELECT * FROM debt_payments WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): DebtPaymentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: DebtPaymentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<DebtPaymentEntity>)
+
+    @Query("UPDATE debt_payments SET is_deleted = 1, updated_at = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: String)
+
+    @Query("UPDATE debt_payments SET is_deleted = 1, updated_at = :updatedAt WHERE debt_id = :debtId")
+    suspend fun softDeleteByDebtId(debtId: String, updatedAt: String)
 }

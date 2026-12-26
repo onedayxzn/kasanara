@@ -3,10 +3,13 @@ package com.kasanara.app.data.repository
 import com.kasanara.app.data.db.BillEntity
 import com.kasanara.app.data.db.BudgetEntity
 import com.kasanara.app.data.db.CategoryEntity
+import com.kasanara.app.data.db.DebtEntity
+import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -47,6 +50,33 @@ data class SplitTransactionAmounts(
     val coveredByDonor: Double
 )
 
+data class CategoryDedupPlan(
+    val keep: List<CategoryEntity>,
+    val duplicateIds: List<String>,
+    val remap: Map<String, String>
+)
+
+data class DebtItemView(
+    val debt: DebtEntity,
+    val remainingAmount: Double,
+    val progressPercent: Int,
+    val walletName: String,
+    val daysLeft: Long?,
+    val urgency: String, // paid | overdue | due_today | due_soon | upcoming | none
+    val payments: List<DebtPaymentEntity>,
+    val suggestedInstallmentAmount: Double = 0.0,
+    val paidInstallmentCount: Int = 0
+)
+
+data class DebtSummary(
+    val totalPayableRemaining: Double,
+    val totalReceivableRemaining: Double,
+    val netDebtPosition: Double, // receivable - payable
+    val activePayableCount: Int,
+    val activeReceivableCount: Int,
+    val overdueCount: Int
+)
+
 object DomainCalculations {
     fun recalculateWalletBalances(
         wallets: List<WalletEntity>,
@@ -58,8 +88,8 @@ object DomainCalculations {
             var bal = w.initialBalance
             for (tx in activeTxs) {
                 when (tx.transactionType) {
-                    "income" -> if (tx.wallet == w.id) bal += tx.amount
-                    "expense" -> if (tx.wallet == w.id) bal -= tx.amount
+                    "income", "debt_in" -> if (tx.wallet == w.id) bal += tx.amount
+                    "expense", "debt_out" -> if (tx.wallet == w.id) bal -= tx.amount
                     "transfer" -> {
                         if (tx.wallet == w.id) bal -= tx.amount
                         if (tx.targetWallet == w.id) bal += tx.amount
@@ -186,6 +216,7 @@ object DomainCalculations {
         return when (frequency) {
             "every_n_days" -> parsed.plusDays(step).toString()
             "every_n_weeks" -> parsed.plusWeeks(step).toString()
+            "biweekly" -> parsed.plusWeeks(2).toString()
             "weekly" -> parsed.plusWeeks(1).toString()
             "monthly" -> parsed.plusMonths(1).toString()
             "yearly" -> parsed.plusYears(1).toString()
@@ -225,5 +256,146 @@ object DomainCalculations {
                 )
             }
             .sortedBy { it.bill.dueDate }
+    }
+
+    fun computeDebtStatus(totalAmount: Double, paidAmount: Double): String {
+        val safeTotal = max(0.0, totalAmount)
+        val safePaid = max(0.0, paidAmount)
+        return when {
+            safeTotal > 0.0 && safePaid >= safeTotal - 0.01 -> "paid"
+            safePaid > 0.0 -> "partial"
+            else -> "unpaid"
+        }
+    }
+
+    fun computeInstallmentAmount(
+        totalAmount: Double,
+        remainingAmount: Double,
+        installmentCount: Int
+    ): Double {
+        if (remainingAmount <= 0.0) return 0.0
+        if (installmentCount <= 0 || totalAmount <= 0.0) return remainingAmount
+        val perInstallment = ceil(totalAmount / installmentCount)
+        return min(remainingAmount, perInstallment)
+    }
+
+    fun buildDebtViews(
+        debts: List<DebtEntity>,
+        payments: List<DebtPaymentEntity>,
+        wallets: List<WalletEntity>,
+        today: LocalDate = LocalDate.now()
+    ): List<DebtItemView> {
+        val walMap = wallets.associateBy { it.id }
+        val paymentsByDebt = payments.filter { !it.isDeleted }.groupBy { it.debtId }
+        return debts
+            .filter { !it.isDeleted }
+            .map { d ->
+                val list = paymentsByDebt[d.id].orEmpty().sortedWith(
+                    compareByDescending<DebtPaymentEntity> { it.date }.thenByDescending { it.updatedAt }
+                )
+                val remaining = max(0.0, d.totalAmount - d.paidAmount)
+                val pct = if (d.totalAmount > 0) min(100, ((d.paidAmount / d.totalAmount) * 100.0).roundToInt()) else 0
+                val status = computeDebtStatus(d.totalAmount, d.paidAmount)
+                val daysLeft = if (d.dueDate.isNotBlank() && status != "paid") {
+                    diffDaysFromToday(d.dueDate, today).takeIf { it != 999L }
+                } else {
+                    null
+                }
+                val urgency = when {
+                    status == "paid" -> "paid"
+                    daysLeft == null -> "none"
+                    daysLeft < 0L -> "overdue"
+                    daysLeft == 0L -> "due_today"
+                    daysLeft <= 7L -> "due_soon"
+                    else -> "upcoming"
+                }
+                val suggestedInstallment = if (d.isInstallment && status != "paid") {
+                    computeInstallmentAmount(d.totalAmount, remaining, d.installmentCount)
+                } else {
+                    remaining
+                }
+                DebtItemView(
+                    debt = d.copy(status = status),
+                    remainingAmount = remaining,
+                    progressPercent = pct,
+                    walletName = walMap[d.wallet]?.name ?: "-",
+                    daysLeft = daysLeft,
+                    urgency = urgency,
+                    payments = list,
+                    suggestedInstallmentAmount = suggestedInstallment,
+                    paidInstallmentCount = list.size
+                )
+            }
+    }
+
+    fun computeDebtSummary(
+        debts: List<DebtEntity>,
+        today: LocalDate = LocalDate.now()
+    ): DebtSummary {
+        var payableRem = 0.0
+        var receivableRem = 0.0
+        var activePayable = 0
+        var activeReceivable = 0
+        var overdue = 0
+        for (d in debts) {
+            if (d.isDeleted) continue
+            val status = computeDebtStatus(d.totalAmount, d.paidAmount)
+            val rem = max(0.0, d.totalAmount - d.paidAmount)
+            if (status == "paid" || rem <= 0.01) continue
+            if (d.debtType == "receivable") {
+                receivableRem += rem
+                activeReceivable++
+            } else {
+                payableRem += rem
+                activePayable++
+            }
+            if (d.dueDate.isNotBlank()) {
+                val days = diffDaysFromToday(d.dueDate, today)
+                if (days < 0L && days != 999L) overdue++
+            }
+        }
+        return DebtSummary(
+            totalPayableRemaining = payableRem,
+            totalReceivableRemaining = receivableRem,
+            netDebtPosition = receivableRem - payableRem,
+            activePayableCount = activePayable,
+            activeReceivableCount = activeReceivable,
+            overdueCount = overdue
+        )
+    }
+
+    fun categoryDedupKey(name: String, categoryType: String): String =
+        "${name.trim().lowercase()}|${categoryType.trim().lowercase()}"
+
+    fun planCategoryDeduplication(
+        categories: List<CategoryEntity>,
+        usageCounts: Map<String, Int> = emptyMap()
+    ): CategoryDedupPlan {
+        val active = categories.filter { !it.isDeleted }
+        val grouped = active.groupBy { categoryDedupKey(it.name, it.categoryType) }
+        val keep = ArrayList<CategoryEntity>(grouped.size)
+        val duplicateIds = ArrayList<String>()
+        val remap = LinkedHashMap<String, String>()
+
+        for (group in grouped.values) {
+            if (group.size == 1) {
+                keep.add(group[0])
+                continue
+            }
+            val canonical = group.sortedWith(
+                compareByDescending<CategoryEntity> { usageCounts[it.id] ?: 0 }
+                    .thenByDescending { it.id.startsWith("default-") }
+                    .thenBy { it.updatedAt }
+                    .thenBy { it.id }
+            ).first()
+            keep.add(canonical)
+            for (c in group) {
+                if (c.id != canonical.id) {
+                    duplicateIds.add(c.id)
+                    remap[c.id] = canonical.id
+                }
+            }
+        }
+        return CategoryDedupPlan(keep = keep, duplicateIds = duplicateIds, remap = remap)
     }
 }

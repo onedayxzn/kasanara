@@ -82,3 +82,45 @@ data class BillEntity(
     @ColumnInfo(name = "is_deleted") val isDeleted: Boolean = false,
     @ColumnInfo(name = "updated_at") val updatedAt: String = ""
 )
+
+@Entity(
+    tableName = "debts",
+    indices = [Index(value = ["debt_type"]), Index(value = ["status"]), Index(value = ["due_date"])]
+)
+data class DebtEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "debt_type") val debtType: String = "payable", // "payable" (keluar) | "receivable" (masuk/piutang)
+    @ColumnInfo(name = "person_name") val personName: String = "",
+    val title: String = "",
+    @ColumnInfo(name = "total_amount") val totalAmount: Double = 0.0,
+    @ColumnInfo(name = "paid_amount") val paidAmount: Double = 0.0,
+    val date: String = "",
+    @ColumnInfo(name = "due_date") val dueDate: String = "",
+    val wallet: String = "",
+    @ColumnInfo(name = "affect_wallet") val affectWallet: Boolean = false,
+    @ColumnInfo(name = "status") val status: String = "unpaid", // "unpaid" | "partial" | "paid"
+    @ColumnInfo(name = "is_installment") val isInstallment: Boolean = false,
+    @ColumnInfo(name = "installment_frequency") val installmentFrequency: String = "none", // "none" | "weekly" | "biweekly" | "monthly"
+    @ColumnInfo(name = "installment_count") val installmentCount: Int = 0,
+    val notes: String = "",
+    @ColumnInfo(name = "initial_tx_id") val initialTxId: String? = null,
+    @ColumnInfo(name = "is_deleted") val isDeleted: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: String = ""
+)
+
+@Entity(
+    tableName = "debt_payments",
+    indices = [Index(value = ["debt_id"]), Index(value = ["date"])]
+)
+data class DebtPaymentEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "debt_id") val debtId: String,
+    val amount: Double = 0.0,
+    val date: String = "",
+    val wallet: String = "",
+    @ColumnInfo(name = "affect_wallet") val affectWallet: Boolean = true,
+    val notes: String = "",
+    @ColumnInfo(name = "transaction_id") val transactionId: String? = null,
+    @ColumnInfo(name = "is_deleted") val isDeleted: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: String = ""
+)

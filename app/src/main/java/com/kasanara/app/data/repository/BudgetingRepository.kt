@@ -4,12 +4,16 @@ import androidx.room.withTransaction
 import com.kasanara.app.data.backup.BackupBill
 import com.kasanara.app.data.backup.BackupBudget
 import com.kasanara.app.data.backup.BackupCategory
+import com.kasanara.app.data.backup.BackupDebt
+import com.kasanara.app.data.backup.BackupDebtPayment
 import com.kasanara.app.data.backup.BackupPayload
 import com.kasanara.app.data.backup.BackupTransaction
 import com.kasanara.app.data.backup.BackupWallet
 import com.kasanara.app.data.db.BillEntity
 import com.kasanara.app.data.db.BudgetEntity
 import com.kasanara.app.data.db.CategoryEntity
+import com.kasanara.app.data.db.DebtEntity
+import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.KasanaraDatabase
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
@@ -31,21 +35,55 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
     val budgetsFlow: Flow<List<BudgetEntity>> = db.budgetDao().observeAll()
     val transactionsFlow: Flow<List<TransactionEntity>> = db.transactionDao().observeAll()
     val billsFlow: Flow<List<BillEntity>> = db.billDao().observeAll()
+    val debtsFlow: Flow<List<DebtEntity>> = db.debtDao().observeAll()
+    val debtPaymentsFlow: Flow<List<DebtPaymentEntity>> = db.debtPaymentDao().observeAll()
 
     private fun nowIso(): String = Instant.now().toString()
     private fun newId(): String = UUID.randomUUID().toString()
 
     suspend fun seedDefaultsIfEmpty() {
-        if (db.categoryDao().countAll() > 0) return
+        db.withTransaction {
+            if (db.categoryDao().countAll() > 0) return@withTransaction
+            val now = nowIso()
+            val defaults = listOf(
+                CategoryEntity("default-makanan", "Makanan", "expense", "#E85D35", "tag", false, now),
+                CategoryEntity("default-transportasi", "Transportasi", "expense", "#CC7722", "tag", false, now),
+                CategoryEntity("default-utilitas", "Utilitas", "expense", "#2A4056", "tag", false, now),
+                CategoryEntity("default-belanja", "Belanja", "expense", "#7A5C3E", "tag", false, now),
+                CategoryEntity("default-gaji", "Gaji", "income", "#003153", "tag", false, now)
+            )
+            db.categoryDao().upsertAll(defaults)
+        }
+    }
+
+    suspend fun deduplicateCategories(): Int {
         val now = nowIso()
-        val defaults = listOf(
-            CategoryEntity(newId(), "Makanan", "expense", "#E85D35", "tag", false, now),
-            CategoryEntity(newId(), "Transportasi", "expense", "#CC7722", "tag", false, now),
-            CategoryEntity(newId(), "Utilitas", "expense", "#2A4056", "tag", false, now),
-            CategoryEntity(newId(), "Belanja", "expense", "#7A5C3E", "tag", false, now),
-            CategoryEntity(newId(), "Gaji", "income", "#003153", "tag", false, now)
-        )
-        db.categoryDao().upsertAll(defaults)
+        var removedCount = 0
+        db.withTransaction {
+            val activeCats = db.categoryDao().getActive()
+            val usage = HashMap<String, Int>()
+            db.transactionDao().getActive().forEach { tx ->
+                tx.category?.takeIf { it.isNotBlank() }?.let { usage[it] = (usage[it] ?: 0) + 1 }
+            }
+            db.budgetDao().getActive().forEach { b ->
+                if (b.category.isNotBlank()) usage[b.category] = (usage[b.category] ?: 0) + 1
+            }
+            db.billDao().getActive().forEach { bill ->
+                if (bill.category.isNotBlank()) usage[bill.category] = (usage[bill.category] ?: 0) + 1
+            }
+
+            val plan = DomainCalculations.planCategoryDeduplication(activeCats, usage)
+            if (plan.remap.isEmpty()) return@withTransaction
+
+            for ((oldId, targetId) in plan.remap) {
+                db.transactionDao().remapCategory(oldId, targetId, now)
+                db.budgetDao().remapCategory(oldId, targetId, now)
+                db.billDao().remapCategory(oldId, targetId, now)
+                db.categoryDao().softDelete(oldId, now)
+            }
+            removedCount = plan.duplicateIds.size
+        }
+        return removedCount
     }
 
     suspend fun recalculateBalances() {
@@ -83,16 +121,24 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
         db.walletDao().softDelete(id, nowIso())
     }
 
-    suspend fun saveCategory(name: String, categoryType: String, color: String) {
+    suspend fun saveCategory(name: String, categoryType: String, color: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return false
+        val targetKey = DomainCalculations.categoryDedupKey(trimmed, categoryType)
+        val exists = db.categoryDao().getActive().any {
+            DomainCalculations.categoryDedupKey(it.name, it.categoryType) == targetKey
+        }
+        if (exists) return false
         db.categoryDao().upsert(
             CategoryEntity(
                 id = newId(),
-                name = name.trim(),
+                name = trimmed,
                 categoryType = categoryType,
                 color = color,
                 updatedAt = nowIso()
             )
         )
+        return true
     }
 
     suspend fun deleteCategory(id: String) {
@@ -225,6 +271,203 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
         return updated
     }
 
+    suspend fun saveDebt(
+        debtType: String,
+        personName: String,
+        title: String,
+        totalAmount: Double,
+        date: String,
+        dueDate: String,
+        wallet: String,
+        affectWallet: Boolean,
+        isInstallment: Boolean,
+        installmentFrequency: String,
+        installmentCount: Int,
+        notes: String,
+        existingId: String? = null
+    ) {
+        val now = nowIso()
+        val id = existingId ?: newId()
+        db.withTransaction {
+            val existing = existingId?.let { db.debtDao().getById(it) }
+            val existingPayments = existingId?.let { db.debtPaymentDao().getByDebtId(it) }.orEmpty()
+            val paidAmount = existingPayments.sumOf { it.amount }
+            val shouldRecordTx = affectWallet && wallet.isNotBlank()
+            val txType = if (debtType == "payable") "debt_in" else "debt_out"
+            val txDescPrefix = if (debtType == "payable") "Hutang dari" else "Piutang ke"
+            val txDesc = buildString {
+                append("$txDescPrefix ${personName.trim()}")
+                if (title.isNotBlank()) append(" - ${title.trim()}")
+            }
+
+            var initialTxId = existing?.initialTxId
+            if (shouldRecordTx) {
+                val txId = initialTxId ?: newId()
+                db.transactionDao().upsert(
+                    TransactionEntity(
+                        id = txId,
+                        transactionType = txType,
+                        amount = totalAmount,
+                        date = date,
+                        description = txDesc,
+                        wallet = wallet,
+                        targetWallet = null,
+                        category = null,
+                        budget = null,
+                        isDeleted = false,
+                        updatedAt = now
+                    )
+                )
+                initialTxId = txId
+            } else if (!initialTxId.isNullOrBlank()) {
+                db.transactionDao().softDelete(initialTxId, now)
+                initialTxId = null
+            }
+
+            db.debtDao().upsert(
+                DebtEntity(
+                    id = id,
+                    debtType = debtType,
+                    personName = personName.trim(),
+                    title = title.trim(),
+                    totalAmount = totalAmount,
+                    paidAmount = paidAmount,
+                    date = date,
+                    dueDate = dueDate.trim(),
+                    wallet = wallet,
+                    affectWallet = shouldRecordTx,
+                    status = DomainCalculations.computeDebtStatus(totalAmount, paidAmount),
+                    isInstallment = isInstallment,
+                    installmentFrequency = if (isInstallment) installmentFrequency else "none",
+                    installmentCount = if (isInstallment) installmentCount.coerceAtLeast(0) else 0,
+                    notes = notes.trim(),
+                    initialTxId = initialTxId,
+                    isDeleted = false,
+                    updatedAt = now
+                )
+            )
+        }
+        recalculateBalances()
+    }
+
+    suspend fun recordDebtPayment(
+        debt: DebtEntity,
+        amount: Double,
+        date: String,
+        wallet: String,
+        affectWallet: Boolean,
+        notes: String
+    ) {
+        val now = nowIso()
+        val paymentId = newId()
+        db.withTransaction {
+            val shouldRecordTx = affectWallet && wallet.isNotBlank()
+            val txId = if (shouldRecordTx) newId() else null
+            if (txId != null) {
+                val txType = if (debt.debtType == "payable") "debt_out" else "debt_in"
+                val descPrefix = if (debt.debtType == "payable") "Bayar hutang ke" else "Terima piutang dari"
+                val desc = buildString {
+                    append("$descPrefix ${debt.personName}")
+                    if (debt.title.isNotBlank()) append(" - ${debt.title}")
+                }
+                db.transactionDao().upsert(
+                    TransactionEntity(
+                        id = txId,
+                        transactionType = txType,
+                        amount = amount,
+                        date = date,
+                        description = desc,
+                        wallet = wallet,
+                        targetWallet = null,
+                        category = null,
+                        budget = null,
+                        isDeleted = false,
+                        updatedAt = now
+                    )
+                )
+            }
+
+            db.debtPaymentDao().upsert(
+                DebtPaymentEntity(
+                    id = paymentId,
+                    debtId = debt.id,
+                    amount = amount,
+                    date = date,
+                    wallet = wallet,
+                    affectWallet = shouldRecordTx,
+                    notes = notes.trim(),
+                    transactionId = txId,
+                    isDeleted = false,
+                    updatedAt = now
+                )
+            )
+
+            val allPayments = db.debtPaymentDao().getByDebtId(debt.id)
+            val totalPaid = allPayments.sumOf { it.amount }
+            val nextStatus = DomainCalculations.computeDebtStatus(debt.totalAmount, totalPaid)
+            val nextDueDate = if (
+                nextStatus != "paid" &&
+                debt.isInstallment &&
+                debt.installmentFrequency != "none" &&
+                debt.dueDate.isNotBlank()
+            ) {
+                DomainCalculations.advanceDueDate(debt.dueDate, debt.installmentFrequency)
+            } else {
+                debt.dueDate
+            }
+            db.debtDao().upsert(
+                debt.copy(
+                    paidAmount = totalPaid,
+                    status = nextStatus,
+                    dueDate = nextDueDate,
+                    updatedAt = now
+                )
+            )
+        }
+        recalculateBalances()
+    }
+
+    suspend fun deleteDebtPayment(paymentId: String) {
+        val now = nowIso()
+        db.withTransaction {
+            val payment = db.debtPaymentDao().getById(paymentId) ?: return@withTransaction
+            db.debtPaymentDao().softDelete(paymentId, now)
+            payment.transactionId?.takeIf { it.isNotBlank() }?.let {
+                db.transactionDao().softDelete(it, now)
+            }
+            val debt = db.debtDao().getById(payment.debtId) ?: return@withTransaction
+            val remainingPayments = db.debtPaymentDao().getByDebtId(debt.id)
+            val totalPaid = remainingPayments.sumOf { it.amount }
+            db.debtDao().upsert(
+                debt.copy(
+                    paidAmount = totalPaid,
+                    status = DomainCalculations.computeDebtStatus(debt.totalAmount, totalPaid),
+                    updatedAt = now
+                )
+            )
+        }
+        recalculateBalances()
+    }
+
+    suspend fun deleteDebt(id: String) {
+        val now = nowIso()
+        db.withTransaction {
+            val debt = db.debtDao().getById(id)
+            debt?.initialTxId?.takeIf { it.isNotBlank() }?.let {
+                db.transactionDao().softDelete(it, now)
+            }
+            val payments = db.debtPaymentDao().getByDebtId(id)
+            payments.forEach { p ->
+                p.transactionId?.takeIf { it.isNotBlank() }?.let {
+                    db.transactionDao().softDelete(it, now)
+                }
+            }
+            db.debtPaymentDao().softDeleteByDebtId(id, now)
+            db.debtDao().softDelete(id, now)
+        }
+        recalculateBalances()
+    }
+
     suspend fun exportBackupJson(): String {
         val payload = BackupPayload(
             exportedAt = nowIso(),
@@ -242,6 +485,12 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
             },
             bills = db.billDao().getActive().map {
                 BackupBill(it.id, it.title, it.amount, it.dueDate, it.frequency, it.intervalCount, it.remindDaysBefore, it.remindTime, it.wallet, it.category, it.notes, it.isPaid, it.lastPaidAt, it.isDeleted, it.updatedAt)
+            },
+            debts = db.debtDao().getActive().map {
+                BackupDebt(it.id, it.debtType, it.personName, it.title, it.totalAmount, it.paidAmount, it.date, it.dueDate, it.wallet, it.affectWallet, it.status, it.isInstallment, it.installmentFrequency, it.installmentCount, it.notes, it.initialTxId, it.isDeleted, it.updatedAt)
+            },
+            debtPayments = db.debtPaymentDao().getActive().map {
+                BackupDebtPayment(it.id, it.debtId, it.amount, it.date, it.wallet, it.affectWallet, it.notes, it.transactionId, it.isDeleted, it.updatedAt)
             }
         )
         return json.encodeToString(payload)
@@ -275,8 +524,19 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
                     BillEntity(it.id, it.title, it.amount, it.dueDate, it.frequency, it.intervalCount, it.remindDaysBefore, it.remindTime, it.wallet, it.category, it.notes, it.isPaid, it.lastPaidAt, it.isDeleted, it.updatedAt)
                 })
             }
+            if (payload.debts.isNotEmpty()) {
+                db.debtDao().upsertAll(payload.debts.map {
+                    DebtEntity(it.id, it.debtType, it.personName, it.title, it.totalAmount, it.paidAmount, it.date, it.dueDate, it.wallet, it.affectWallet, it.status, it.isInstallment, it.installmentFrequency, it.installmentCount, it.notes, it.initialTxId, it.isDeleted, it.updatedAt)
+                })
+            }
+            if (payload.debtPayments.isNotEmpty()) {
+                db.debtPaymentDao().upsertAll(payload.debtPayments.map {
+                    DebtPaymentEntity(it.id, it.debtId, it.amount, it.date, it.wallet, it.affectWallet, it.notes, it.transactionId, it.isDeleted, it.updatedAt)
+                })
+            }
         }
         recalculateBalances()
-        return payload.wallets.size + payload.transactions.size + payload.budgets.size + payload.bills.size
+        deduplicateCategories()
+        return payload.wallets.size + payload.transactions.size + payload.budgets.size + payload.bills.size + payload.debts.size + payload.debtPayments.size
     }
 }
