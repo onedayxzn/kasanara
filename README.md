@@ -40,11 +40,11 @@
 
 ---
 
-## 🎬 Video Promo Aplikasi
+## 🎬 Video Aplikasi
 
 <div align="center">
 
-https://github.com/user-attachments/assets/84ff66ae-4759-4ee6-982a-3f2dbcdadeb2
+https://github.com/user-attachments/assets/82ec32ba-e384-41e8-8de2-41a7ddef3795
 
 </div>
 
