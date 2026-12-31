@@ -54,17 +54,17 @@ https://github.com/user-attachments/assets/82ec32ba-e384-41e8-8de2-41a7ddef3795
 
 <div align="center">
 
-| Dashboard (Home) | Multi-Wallet | Hutang &amp; Cicilan |
+| Beranda (Ringkasan Keuangan) | Daftar Dompet | Hutang &amp; Cicilan |
 | :---: | :---: | :---: |
-| <img src="./docs/images/dashboard.png" alt="Dashboard Kasanara" width="220" /> | <img src="./docs/images/wallets.png" alt="Multi-Wallet Kasanara" width="220" /> | <img src="./docs/images/debts.png" alt="Hutang dan Cicilan Kasanara" width="220" /> |
+| <img src="./docs/images/dashboard.png" alt="Beranda Kasanara" width="220" /> | <img src="./docs/images/wallets.png" alt="Daftar Dompet Kasanara" width="220" /> | <img src="./docs/images/debts.png" alt="Hutang dan Cicilan Kasanara" width="220" /> |
 
-| Catat Transaksi | Anggaran &amp; Batas Akhir | Pengingat Tagihan |
+| Catatan Transaksi | Anggaran &amp; Batas Akhir | Pengingat Tagihan |
 | :---: | :---: | :---: |
-| <img src="./docs/images/transactions.png" alt="Catat Transaksi Kasanara" width="220" /> | <img src="./docs/images/budgets.png" alt="Anggaran dan Batas Akhir Kasanara" width="220" /> | <img src="./docs/images/bills.png" alt="Pengingat Tagihan Kasanara" width="220" /> |
+| <img src="./docs/images/transactions.png" alt="Catatan Transaksi Kasanara" width="220" /> | <img src="./docs/images/budgets.png" alt="Anggaran dan Batas Akhir Kasanara" width="220" /> | <img src="./docs/images/bills.png" alt="Pengingat Tagihan Kasanara" width="220" /> |
 
-| Google Sheets &amp; Backup |
+| Settings (Backup &amp; Keamanan) |
 | :---: |
-| <img src="./docs/images/sheets.png" alt="Google Sheets Sync Kasanara" width="220" /> |
+| <img src="./docs/images/sheets.png" alt="Settings Backup dan Keamanan Kasanara" width="220" /> |
 
 </div>
 
@@ -76,13 +76,13 @@ https://github.com/user-attachments/assets/82ec32ba-e384-41e8-8de2-41a7ddef3795
 | :--- | :--- |
 | 🚀 **Langsung Pakai** | Tanpa login wajib — data tersimpan lokal di perangkat dengan 5 kategori awal ber-ID tetap agar tidak terduplikasi saat sinkronisasi. |
 | 👛 **Multi-Wallet & Transfer** | Kelola *Rekening Bank*, *Dompet Tunai*, *E-Wallet*, dan *Investasi*, lengkap dengan transfer antar-dompet otomatis. |
-| 🤝 **Hutang, Piutang & Cicilan** | Catat **Hutang Keluar** dan **Piutang (Masuk)** dengan skema cicilan **Per Minggu / Per 2 Minggu / Per Bulan**, estimasi per cicilan, jatuh tempo otomatis maju, riwayat pembayaran, serta pencatatan ke saldo dompet (`debt_in` / `debt_out`) tanpa mengganggu grafik Dashboard. |
-| 🧾 **Transaksi & Mutasi PDF** | Catat *Pendapatan*, *Pengeluaran*, dan *Transfer* dengan pencarian, filter (`Hutang (+)` / `Hutang (-)`), edit/hapus. Tampilan **Buku Transaksi** dibatasi maksimal **30 transaksi terbaru** agar ringan — lainnya diakses melalui **Mutasi** (**Simpan PDF** per dompet A4). |
-| 📊 **Multi-Anggaran & Batas Akhir** | Alokasi 1 kategori ke banyak dompet, tampilan 3 kolom **Terpakai / Sisa / Batas**, tanggal **`Berakhir: YYYY-MM-DD`**, badge **Berakhir** + filter **Semua / Aktif**, peringatan over-budget, dan validasi anti-duplikat kategori otomatis. |
+| 🤝 **Hutang, Piutang & Cicilan** | Catat **Hutang Saya** dan **Piutang** dengan skema cicilan **Per Minggu / Per 2 Minggu / Per Bulan**, estimasi per cicilan, jatuh tempo otomatis maju, riwayat pembayaran, serta pencatatan ke saldo dompet (`debt_in` / `debt_out`) tanpa mengganggu grafik Beranda. |
+| 🧾 **Transaksi, Rutin & Mutasi PDF** | Catat *Pendapatan*, *Pengeluaran*, dan *Transfer* dengan pencarian, filter (`Hutang (+)` / `Hutang (-)`), **Transaksi Rutin Otomatis** (gaji/pengeluaran berkala), dan konfirmasi hapus aman. Tampilan **Catatan Transaksi** dibatasi maksimal **30 transaksi terbaru** agar ringan — lainnya diakses melalui **Mutasi** (**Simpan PDF** per dompet A4). |
+| 📊 **Multi-Anggaran & Perpanjang 1-Klik** | Alokasi 1 kategori ke banyak dompet, tampilan 3 kolom **Terpakai / Sisa / Batas**, tanggal **`Berakhir: YYYY-MM-DD`**, badge **Berakhir** + filter **Semua / Aktif**, tombol **Perpanjang** 1-klik (anti-duplikat), peringatan over-budget, dan validasi anti-duplikat kategori otomatis. |
 | 🔔 **Pengingat Tagihan** | Jadwal tagihan sekali bayar / berulang (*mingguan*, *bulanan*, *tahunan*, atau fleksibel **Per N Minggu / Per N Hari**), atur hari & jam notifikasi lokal, dan bayar dalam 1 tap. |
-| 📈 **Dashboard Real-Time** | Total saldo, kartu ringkasan **Hutang & Piutang**, perbandingan pemasukan vs pengeluaran, grafik donat kategori, dan progres anggaran. |
-| ☁️ **Auto-Sync Google Sheets** | Sinkronisasi 2 arah ke Spreadsheet **`Kasanara - Data`** di Google Drive Anda dengan **6 tab** (`Wallets`, `Categories`, `Budgets`, `Transactions`, `Debts`, `DebtPayments`). |
-| 💾 **Backup JSON Offline** | Ekspor dan pulihkan seluruh data (termasuk hutang & riwayat cicilan) dalam satu file `.json` tanpa koneksi internet. |
+| 📈 **Beranda & Tren 6 Bulan** | Total saldo aktif, 4 tombol **Akses Cepat** (*Dompet*, *Anggaran*, *Tagihan*, *Hutang*), ringkasan **Hutang Saya / Piutang**, arus kas, grafik donat kategori, serta grafik **Tren 6 Bulan Terakhir** lengkap dengan perbandingan pengeluaran bulan ini vs bulan lalu. |
+| ☁️ **Auto-Sync Google Sheets** | Sinkronisasi 2 arah ke Spreadsheet **`Kasanara - Data`** di Google Drive Anda dengan **8 tab** (`Wallets`, `Categories`, `Budgets`, `Transactions`, `Bills`, `Debts`, `DebtPayments`, `RecurringRules`), termasuk sinkronisasi data terhapus (tombstone) agar item yang dihapus tidak muncul kembali. |
+| 🔐 **Kunci Biometrik / PIN & Backup JSON** | Proteksi aplikasi dengan sidik jari, wajah, atau PIN perangkat di menu **Settings**, serta ekspor/pulihkan seluruh data (termasuk tagihan, hutang, cicilan, dan jadwal rutin) dalam satu file `.json` offline. |
 
 ---
 
@@ -91,7 +91,7 @@ https://github.com/user-attachments/assets/82ec32ba-e384-41e8-8de2-41a7ddef3795
 <details>
 <summary><b>1. Memulai &amp; Menambah Dompet</b></summary>
 
-1. Buka aplikasi **Kasanara** — Anda akan langsung masuk ke halaman **Home** (*Dashboard*).
+1. Buka aplikasi **Kasanara** — Anda akan langsung masuk ke halaman **Beranda** (*Ringkasan Keuangan*) dengan 4 tombol **Akses Cepat** (*Dompet*, *Anggaran*, *Tagihan*, *Hutang*).
 2. Ketuk menu **Dompet** di bilah navigasi bawah (sub-tab **Saldo Dompet**).
 3. Ketuk **+ Dompet**, isi nama dompet (misal: `Bank Nusantara`, `Dompet Digital`, `Cash`), pilih tipe, dan masukkan saldo awal.
 4. Untuk memindahkan dana antar-dompet, ketuk **Transfer**, pilih dompet sumber, dompet tujuan, dan nominalnya.
@@ -101,41 +101,42 @@ https://github.com/user-attachments/assets/82ec32ba-e384-41e8-8de2-41a7ddef3795
 <details>
 <summary><b>2. Mengelola Hutang, Piutang &amp; Cicilan</b></summary>
 
-1. Buka menu **Dompet** lalu pilih sub-tab **Hutang** (atau ketuk kartu **Hutang & Piutang** pada halaman **Home**).
-2. Ketuk **+ Catat**, pilih jenis (**Hutang Keluar** atau **Piutang (Masuk)**), isi nama pihak/orang, keperluan, dan nominal.
+1. Buka menu **Dompet** lalu pilih sub-tab **Hutang & Piutang** (atau ketuk tombol **Hutang** / kartu **Hutang & Piutang** pada halaman **Beranda**).
+2. Ketuk **+ Catat**, pilih jenis (**Hutang Saya** atau **Piutang**), isi nama pihak/orang, keperluan, dan nominal.
 3. Centang **Skema Cicilan Berkala** jika pembayaran bertahap, pilih frekuensi (**Per Minggu**, **Per 2 Minggu**, atau **Per Bulan**), lalu isi tenor (opsional) untuk melihat estimasi nominal per cicilan otomatis.
-4. Centang **Catat ke saldo dompet** jika ingin saldo dompet langsung ikut berubah tanpa mempengaruhi grafik Pemasukan/Pengeluaran di Dashboard.
-5. Ketuk **Bayar / Terima** (atau **Bayar Cicilan / Terima Cicilan**) untuk mencatat pembayaran — tanggal jatuh tempo otomatis bergeser ke periode berikutnya. Ketuk ikon **Riwayat** untuk melihat atau menghapus riwayat pembayaran.
+4. Centang **Catat ke saldo dompet** jika ingin saldo dompet langsung ikut berubah tanpa mempengaruhi grafik Pemasukan/Pengeluaran di Beranda.
+5. Ketuk **Bayar / Terima** (atau **Bayar Cicilan / Terima Cicilan**) untuk mencatat pembayaran — tanggal jatuh tempo otomatis bergeser ke periode berikutnya. Ketuk ikon **Riwayat** untuk melihat atau menghapus riwayat pembayaran (dengan konfirmasi).
 
 </details>
 
 <details>
-<summary><b>3. Mencatat, Mengedit &amp; Memfilter Transaksi</b></summary>
+<summary><b>3. Mencatat, Transaksi Rutin &amp; Memfilter Transaksi</b></summary>
 
 1. Ketuk menu **Catat** di bilah navigasi bawah.
 2. Ketuk **+ Catat**, pilih tipe (*Pengeluaran*, *Pendapatan*, atau *Transfer*), pilih dompet, kategori, nominal, tanggal, dan deskripsi.
-3. Jika mencatat **Pengeluaran** pada kategori yang memiliki anggaran, kolom **Anggaran (Opsional)** otomatis menyesuaikan dengan kategori dan dompet yang dipilih.
-4. Jika nominal pengeluaran melebihi sisa anggaran, akan muncul peringatan beserta opsi **Tambahkan kekurangan dari budget lain** untuk mencatat selisihnya ke budget cadangan tanpa mengurangi batas budget tersebut.
-5. **Buku Transaksi** menampilkan maksimal **30 transaksi terbaru**. Untuk melihat transaksi lainnya atau mencetak laporan, ketuk tombol **Mutasi** (atau **Buka Mutasi**), atur filter, lalu ketuk **Simpan PDF**.
-6. Gunakan bar pencarian & tombol **Filter** untuk menyaring transaksi (termasuk `Hutang (+)` dan `Hutang (-)`), atau ketuk ikon **Edit** / **Hapus** pada transaksi.
+3. Untuk gaji atau transaksi berkala, ketuk tombol **Rutin** untuk membuat jadwal otomatis (*Bulanan*, *Mingguan*, *2 Mingguan*, *Tahunan*) beserta tombol **Aktif / Jeda**.
+4. Jika mencatat **Pengeluaran** pada kategori yang memiliki anggaran, kolom **Anggaran (Opsional)** otomatis menyesuaikan dengan kategori dan dompet yang dipilih.
+5. Jika nominal pengeluaran melebihi sisa anggaran, akan muncul peringatan beserta opsi **Tambahkan kekurangan dari budget lain** untuk mencatat selisihnya ke budget cadangan tanpa mengurangi batas budget tersebut.
+6. **Catatan Transaksi** menampilkan maksimal **30 transaksi terbaru**. Untuk melihat transaksi lainnya atau mencetak laporan, ketuk tombol **Mutasi** (atau **Buka Mutasi**), atur filter, lalu ketuk **Simpan PDF**.
+7. Gunakan bar pencarian & tombol **Filter** untuk menyaring transaksi (termasuk `Hutang (+)` dan `Hutang (-)`), atau ketuk ikon **Edit** / **Hapus** (dengan dialog konfirmasi).
 
 </details>
 
 <details>
 <summary><b>4. Mengatur Kategori &amp; Memantau Sisa Anggaran</b></summary>
 
-1. Ketuk menu **Budget** di bilah navigasi bawah.
+1. Ketuk menu **Anggaran** di bilah navigasi bawah.
 2. Ketuk **+ Kategori** untuk menambah kategori baru beserta warnanya (sistem otomatis mencegah duplikasi nama & tipe kategori yang sama).
 3. Ketuk **+ Anggaran**, pilih kategori, lalu pilih mode **Per Dompet (Banyak)** untuk membagi batas ke beberapa dompet sekaligus (atau **Semua Dompet** untuk 1 batas global), beserta periode tanggal.
 4. Pada setiap kartu kategori dan alokasi dompet, Anda dapat langsung melihat **Terpakai**, **Sisa** (atau **Melebihi**), **Batas**, dan tanggal **`Berakhir: YYYY-MM-DD`**.
-5. Jika ada anggaran yang sudah melewati tanggal akhir, badge merah **Berakhir** dan filter **Semua / Aktif** akan muncul otomatis di atas daftar anggaran.
+5. Jika ada anggaran yang sudah melewati tanggal akhir, badge merah **Berakhir**, filter **Semua / Aktif**, dan tombol **Perpanjang** 1-klik akan muncul otomatis untuk menyalin alokasi ke periode berikutnya.
 
 </details>
 
 <details>
 <summary><b>5. Mengelola Pengingat Tagihan &amp; Pemberitahuan</b></summary>
 
-1. Buka menu **Budget** lalu pilih sub-tab **Tagihan** (atau ketuk tombol **Bayar** pada banner tagihan di halaman **Home**).
+1. Buka menu **Anggaran** lalu pilih sub-tab **Tagihan** (atau ketuk tombol **Tagihan** / **Bayar** pada banner tagihan di halaman **Beranda**).
 2. Ketuk **+ Tagihan**, isi nama tagihan (misal: `Listrik`, `Internet`, `Kos`) dan nominalnya.
 3. Pilih frekuensi (*Bulanan*, *Mingguan*, **Per N Minggu**, **Per N Hari**, *Tahunan*, atau *Sekali Bayar*). Untuk tagihan berulang, cukup pilih **Tanggal Tagihan Awal** — tanggal jatuh tempo akan dihitung otomatis (misalnya `7 Januari` + `8 minggu` → `4 Maret`).
 4. Pilih **Hari Pengingat** (`Hari H`, `H-1`, `H-3`, `H-7`) dan **Jam Pengingat** notifikasi lokal sesuai kebutuhan Anda.
@@ -145,17 +146,19 @@ https://github.com/user-attachments/assets/82ec32ba-e384-41e8-8de2-41a7ddef3795
 </details>
 
 <details>
-<summary><b>6. Sinkronisasi Google Sheets &amp; Backup JSON Offline</b></summary>
+<summary><b>6. Settings: Kunci Aplikasi, Google Sheets &amp; Backup JSON</b></summary>
+
+**Keamanan Aplikasi**
+- Ketuk menu **Settings** di bilah navigasi bawah, lalu aktifkan **Kunci Biometrik / PIN** agar Kasanara meminta verifikasi sidik jari, wajah, atau PIN perangkat saat dibuka.
 
 **Sinkronisasi Google Sheets (Opsional)**
-1. Ketuk menu **Sheets** di bilah navigasi bawah.
-2. Ketuk **Hubungkan Akun Google**, pilih akun Google Anda, dan izinkan akses.
-3. Aplikasi akan otomatis membuat Spreadsheet bernama **`Kasanara - Data`** di Google Drive pribadi Anda (`Wallets`, `Categories`, `Budgets`, `Transactions`, `Debts`, `DebtPayments`).
-4. Selama toggle **Otomatis sinkronkan saat online** aktif, setiap perubahan data disinkronkan otomatis di background saat perangkat online.
+1. Di menu **Settings**, ketuk **Hubungkan Akun Google**, pilih akun Google Anda, dan izinkan akses.
+2. Aplikasi akan otomatis membuat Spreadsheet bernama **`Kasanara - Data`** di Google Drive pribadi Anda (`Wallets`, `Categories`, `Budgets`, `Transactions`, `Bills`, `Debts`, `DebtPayments`, `RecurringRules`).
+3. Selama toggle **Otomatis sinkronkan saat online** aktif, setiap perubahan data (termasuk penghapusan) disinkronkan otomatis di background saat perangkat online.
 
 **Backup & Restore Offline**
 - Ketuk **Export JSON** untuk menyimpan salinan seluruh data ke penyimpanan HP.
-- Ketuk **Import JSON** lalu pilih file `.json` cadangan Anda untuk memulihkan seluruh dompet, kategori, anggaran, transaksi, tagihan, hutang, dan riwayat cicilan.
+- Ketuk **Import JSON** lalu pilih file `.json` cadangan Anda untuk memulihkan seluruh dompet, kategori, anggaran, transaksi, tagihan, hutang, riwayat cicilan, dan jadwal rutin.
 
 </details>
 
