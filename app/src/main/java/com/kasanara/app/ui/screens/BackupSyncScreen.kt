@@ -2,6 +2,7 @@ package com.kasanara.app.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kasanara.app.ui.KasanaraViewModel
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoConfirmDialog
 import com.kasanara.app.ui.components.todayIso
 import com.kasanara.app.ui.theme.IndigoInk
 import com.kasanara.app.ui.theme.Prussian
@@ -50,9 +52,12 @@ fun BackupSyncScreen(vm: KasanaraViewModel) {
     val sheetsCfg by vm.sheetsConfig.collectAsStateWithLifecycle()
     val sheetsSyncing by vm.sheetsSyncing.collectAsStateWithLifecycle()
     val sheetsMessage by vm.sheetsMessage.collectAsStateWithLifecycle()
+    val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()
+    var lockMessage by remember { mutableStateOf("") }
 
     var statusMessage by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
+    var showDisconnectConfirm by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -106,8 +111,8 @@ fun BackupSyncScreen(vm: KasanaraViewModel) {
     ) {
         item {
             Column {
-                Text("Google Sheets & Backup", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
-                Text("Sinkronkan 2 arah ke Google Sheets atau simpan cadangan JSON", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = IndigoInk)
+                Text("Settings", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
+                Text("Kelola sinkronisasi Google Sheets, kunci aplikasi, dan cadangan JSON", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = IndigoInk)
                 Spacer(Modifier.height(8.dp))
                 HorizontalDivider(thickness = 2.dp, color = Sumi)
             }
@@ -156,7 +161,7 @@ fun BackupSyncScreen(vm: KasanaraViewModel) {
                         UkiyoButton(
                             text = "Putuskan",
                             containerColor = Vermilion,
-                            onClick = { vm.disconnectGoogle() }
+                            onClick = { showDisconnectConfirm = true }
                         )
                     }
                 }
@@ -170,6 +175,48 @@ fun BackupSyncScreen(vm: KasanaraViewModel) {
                         fontWeight = FontWeight.Bold,
                         color = Prussian
                     )
+                }
+            }
+        }
+
+        item {
+            UkiyoCard {
+                Text("Keamanan Aplikasi", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Sumi)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Kunci Biometrik / PIN", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Sumi)
+                        Text("Minta sidik jari, wajah, atau PIN perangkat saat membuka Kasanara.", fontSize = 11.sp, color = IndigoInk)
+                    }
+                    Switch(
+                        checked = appLockEnabled,
+                        onCheckedChange = { wantEnable ->
+                            if (!wantEnable) {
+                                vm.setAppLockEnabled(false)
+                                lockMessage = ""
+                            } else {
+                                val bm = BiometricManager.from(context)
+                                val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                                if (bm.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS) {
+                                    vm.setAppLockEnabled(true)
+                                    lockMessage = "Kunci aplikasi diaktifkan."
+                                } else {
+                                    lockMessage = "Atur sidik jari atau PIN layar di Pengaturan HP terlebih dahulu."
+                                }
+                            }
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Washi, checkedTrackColor = Prussian)
+                    )
+                }
+                if (lockMessage.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(lockMessage, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Prussian)
                 }
             }
         }
@@ -210,5 +257,18 @@ fun BackupSyncScreen(vm: KasanaraViewModel) {
                 }
             }
         }
+    }
+
+    if (showDisconnectConfirm) {
+        UkiyoConfirmDialog(
+            title = "Putuskan Akun Google?",
+            message = "Sinkronisasi otomatis ke Google Sheets akan berhenti sampai Anda menghubungkan akun Google kembali.",
+            confirmText = "Putuskan",
+            onDismiss = { showDisconnectConfirm = false },
+            onConfirm = {
+                vm.disconnectGoogle()
+                showDisconnectConfirm = false
+            }
+        )
     }
 }

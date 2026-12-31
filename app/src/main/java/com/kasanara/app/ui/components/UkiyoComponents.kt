@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -48,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kasanara.app.data.repository.MonthlyTrendPoint
 import com.kasanara.app.ui.theme.IndigoInk
 import com.kasanara.app.ui.theme.Ochre
 import com.kasanara.app.ui.theme.Prussian
@@ -448,6 +451,178 @@ fun BarChartCanvas(
                     Text(label, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
                     Text(formatIdr(value), fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Sumi)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun UkiyoConfirmDialog(
+    title: String,
+    message: String,
+    confirmText: String = "Hapus",
+    dismissText: String = "Batal",
+    confirmColor: Color = Vermilion,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = WashiLight,
+        title = {
+            Text(
+                title,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold,
+                color = Sumi
+            )
+        },
+        text = {
+            Text(
+                message,
+                fontSize = 13.sp,
+                color = IndigoInk
+            )
+        },
+        dismissButton = {
+            UkiyoButton(
+                text = dismissText,
+                containerColor = Washi,
+                contentColor = Sumi,
+                onClick = onDismiss
+            )
+        },
+        confirmButton = {
+            UkiyoButton(
+                text = confirmText,
+                containerColor = confirmColor,
+                onClick = onConfirm
+            )
+        }
+    )
+}
+
+@Composable
+fun <T> UkiyoSegmentedTabs(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(WashiLight, RoundedCornerShape(8.dp))
+            .border(1.5.dp, Sumi, RoundedCornerShape(8.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEach { (value, label) ->
+            val active = value == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (active) Prussian else Color.Transparent)
+                    .clickable { onSelect(value) }
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (active) Washi else Sumi,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MonthlyTrendChartCanvas(
+    points: List<MonthlyTrendPoint>,
+    modifier: Modifier = Modifier
+) {
+    if (points.isEmpty()) return
+    val maxVal = max(1.0, points.maxOf { maxOf(it.income, it.expense) })
+    val curr = points.last()
+    val prev = if (points.size >= 2) points[points.size - 2] else null
+    val expenseDiff = if (prev != null) curr.expense - prev.expense else 0.0
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (prev != null) {
+            val diffText = when {
+                expenseDiff > 0 -> "Pengeluaran bulan ini naik ${formatIdr(expenseDiff)} vs ${prev.label}"
+                expenseDiff < 0 -> "Pengeluaran bulan ini hemat ${formatIdr(-expenseDiff)} vs ${prev.label}"
+                else -> "Pengeluaran bulan ini sama dengan ${prev.label}"
+            }
+            Text(
+                text = diffText,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (expenseDiff > 0) Vermilion else Prussian
+            )
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+        ) {
+            val slotWidth = size.width / points.size
+            val barWidth = (slotWidth * 0.28f).coerceAtLeast(6f)
+            val gap = (slotWidth * 0.06f).coerceAtLeast(2f)
+            val baseY = size.height - 6.dp.toPx()
+            val maxBarH = baseY - 10.dp.toPx()
+
+            drawLine(
+                color = Sumi,
+                start = Offset(0f, baseY),
+                end = Offset(size.width, baseY),
+                strokeWidth = 2.dp.toPx()
+            )
+
+            points.forEachIndexed { idx, pt ->
+                val centerX = idx * slotWidth + slotWidth / 2f
+                val incH = if (pt.income > 0) ((pt.income / maxVal) * maxBarH).toFloat().coerceAtLeast(4f) else 0f
+                val expH = if (pt.expense > 0) ((pt.expense / maxVal) * maxBarH).toFloat().coerceAtLeast(4f) else 0f
+
+                if (incH > 0f) {
+                    val x = centerX - gap / 2f - barWidth
+                    val y = baseY - incH
+                    drawRect(Prussian, topLeft = Offset(x, y), size = Size(barWidth, incH))
+                    drawRect(Sumi, topLeft = Offset(x, y), size = Size(barWidth, incH), style = Stroke(width = 1.dp.toPx()))
+                }
+                if (expH > 0f) {
+                    val x = centerX + gap / 2f
+                    val y = baseY - expH
+                    drawRect(Vermilion, topLeft = Offset(x, y), size = Size(barWidth, expH))
+                    drawRect(Sumi, topLeft = Offset(x, y), size = Size(barWidth, expH), style = Stroke(width = 1.dp.toPx()))
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+            points.forEach { pt ->
+                Text(
+                    pt.label,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    color = IndigoInk
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(10.dp).background(Prussian, RoundedCornerShape(2.dp)).border(1.dp, Sumi, RoundedCornerShape(2.dp)))
+                Text("Pemasukan", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Sumi)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(10.dp).background(Vermilion, RoundedCornerShape(2.dp)).border(1.dp, Sumi, RoundedCornerShape(2.dp)))
+                Text("Pengeluaran", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Sumi)
             }
         }
     }

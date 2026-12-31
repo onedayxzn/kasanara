@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kasanara.app.data.db.RecurringRuleEntity
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.export.MutasiPdfGenerator
 import com.kasanara.app.ui.KasanaraViewModel
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoConfirmDialog
 import com.kasanara.app.ui.components.UkiyoDateField
 import com.kasanara.app.ui.components.UkiyoDropdownField
 import com.kasanara.app.ui.components.formatIdr
@@ -80,6 +82,7 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val transactions by vm.transactions.collectAsStateWithLifecycle()
     val budgetProgressList by vm.budgetProgressList.collectAsStateWithLifecycle()
+    val recurringRules by vm.recurringRules.collectAsStateWithLifecycle()
 
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
@@ -109,6 +112,16 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showMutasiDialog by remember { mutableStateOf(false) }
+    var deleteConfirmTx by remember { mutableStateOf<TransactionEntity?>(null) }
+    var showRecurringDialog by remember { mutableStateOf(false) }
+    var deleteConfirmRule by remember { mutableStateOf<RecurringRuleEntity?>(null) }
+    var rType by remember { mutableStateOf("income") }
+    var rAmount by remember { mutableStateOf("") }
+    var rDesc by remember { mutableStateOf("") }
+    var rWallet by remember { mutableStateOf("") }
+    var rCategory by remember { mutableStateOf("") }
+    var rFreq by remember { mutableStateOf("monthly") }
+    var rNextDate by remember { mutableStateOf(todayIso()) }
     var mutasiWallet by remember { mutableStateOf("") }
     var mutasiType by remember { mutableStateOf("") }
     var mutasiStart by remember { mutableStateOf(todayIso().take(8) + "01") }
@@ -215,10 +228,20 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Buku Transaksi", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
+                        Text("Catatan Transaksi", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
                         Text("${filtered.size} transaksi tercatat", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = IndigoInk)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        UkiyoButton(
+                            text = "Rutin",
+                            containerColor = WashiLight,
+                            contentColor = Sumi,
+                            enabled = wallets.isNotEmpty(),
+                            onClick = {
+                                if (rWallet.isBlank()) rWallet = wallets.firstOrNull()?.id ?: ""
+                                showRecurringDialog = true
+                            }
+                        )
                         UkiyoButton(
                             text = "Mutasi",
                             containerColor = Prussian,
@@ -390,7 +413,10 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
                             Text(
                                 "$prefix${formatIdr(tx.amount)}",
                                 fontFamily = FontFamily.Monospace,
@@ -410,10 +436,10 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
                                 formDesc = tx.description
                                 donorBudgetId = ""
                                 showDialog = true
-                            }, modifier = Modifier.size(30.dp)) {
+                            }, modifier = Modifier.size(34.dp)) {
                                 Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(16.dp))
                             }
-                            IconButton(onClick = { vm.deleteTransaction(tx.id) }, modifier = Modifier.size(30.dp)) {
+                            IconButton(onClick = { deleteConfirmTx = tx }, modifier = Modifier.size(34.dp)) {
                                 Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
                             }
                         }
@@ -631,6 +657,170 @@ fun TransactionsScreen(vm: KasanaraViewModel) {
             },
             dismissButton = {
                 UkiyoButton(text = "Tutup", containerColor = Washi, contentColor = Sumi, onClick = { showMutasiDialog = false })
+            }
+        )
+    }
+
+    deleteConfirmTx?.let { target ->
+        val label = target.description.ifBlank { "Transaksi ${target.date}" }
+        UkiyoConfirmDialog(
+            title = "Hapus Transaksi?",
+            message = "Transaksi \"$label\" sebesar ${formatIdr(target.amount)} akan dihapus dan saldo dompet akan disesuaikan.",
+            onDismiss = { deleteConfirmTx = null },
+            onConfirm = {
+                vm.deleteTransaction(target.id)
+                deleteConfirmTx = null
+            }
+        )
+    }
+
+    if (showRecurringDialog) {
+        val freqLabels = listOf(
+            "monthly" to "Bulanan",
+            "weekly" to "Mingguan",
+            "biweekly" to "2 Mingguan",
+            "yearly" to "Tahunan"
+        )
+        AlertDialog(
+            onDismissRequest = { showRecurringDialog = false },
+            containerColor = WashiLight,
+            title = { Text("Transaksi Rutin Otomatis", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Sumi) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Otomatis mencatat gaji atau transaksi rutin saat tanggalnya tiba.", fontSize = 11.sp, color = IndigoInk)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("income" to "Pemasukan", "expense" to "Pengeluaran").forEach { (k, label) ->
+                            val active = rType == k
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(if (active) Prussian else Washi, RoundedCornerShape(6.dp))
+                                    .border(1.5.dp, Sumi, RoundedCornerShape(6.dp))
+                                    .clickable { rType = k; rCategory = "" }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(label, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) Washi else Sumi)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = rAmount,
+                        onValueChange = { rAmount = it },
+                        label = { Text("Nominal (Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = rDesc,
+                        onValueChange = { rDesc = it },
+                        label = { Text("Keterangan (mis. Gaji Bulanan)") },
+                        singleLine = true
+                    )
+                    UkiyoDropdownField(
+                        label = "Dompet",
+                        selectedText = walletMap[rWallet]?.name ?: "Pilih dompet",
+                        items = wallets,
+                        itemLabel = { it.name },
+                        onSelect = { rWallet = it.id }
+                    )
+                    val cats = categories.filter { it.categoryType == rType }
+                    if (cats.isNotEmpty()) {
+                        UkiyoDropdownField(
+                            label = "Kategori",
+                            selectedText = categoryMap[rCategory]?.name ?: "Tanpa kategori",
+                            items = cats,
+                            itemLabel = { it.name },
+                            onSelect = { rCategory = it.id }
+                        )
+                    }
+                    UkiyoDropdownField(
+                        label = "Frekuensi",
+                        selectedText = freqLabels.firstOrNull { it.first == rFreq }?.second ?: "Bulanan",
+                        items = freqLabels,
+                        itemLabel = { it.second },
+                        onSelect = { rFreq = it.first }
+                    )
+                    UkiyoDateField("Tanggal Mulai / Berikutnya", rNextDate, onDateSelected = { rNextDate = it })
+                    UkiyoButton(
+                        text = "+ Tambah Jadwal Rutin",
+                        enabled = (rAmount.toDoubleOrNull() ?: 0.0) > 0 && rWallet.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            val amt = rAmount.toDoubleOrNull() ?: 0.0
+                            if (amt > 0 && rWallet.isNotBlank()) {
+                                vm.saveRecurringRule(rType, amt, rDesc, rWallet, rCategory, rFreq, rNextDate)
+                                rAmount = ""
+                                rDesc = ""
+                            }
+                        }
+                    )
+
+                    if (recurringRules.isNotEmpty()) {
+                        HorizontalDivider(color = Sumi.copy(alpha = 0.3f))
+                        Text("Jadwal Tersimpan (${recurringRules.size})", fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Sumi)
+                        recurringRules.forEach { rule ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Washi, RoundedCornerShape(6.dp))
+                                    .border(1.dp, Sumi, RoundedCornerShape(6.dp))
+                                    .padding(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        rule.description.ifBlank { if (rule.transactionType == "income") "Pemasukan Rutin" else "Pengeluaran Rutin" },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = Sumi
+                                    )
+                                    Text(
+                                        "${formatIdr(rule.amount)} • ${freqLabels.firstOrNull { it.first == rule.frequency }?.second ?: rule.frequency} • Berikutnya ${rule.nextDate}",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        color = IndigoInk
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        if (rule.isActive) "Aktif" else "Jeda",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Washi,
+                                        modifier = Modifier
+                                            .background(if (rule.isActive) Prussian else IndigoInk, RoundedCornerShape(4.dp))
+                                            .clickable { vm.toggleRecurringRule(rule) }
+                                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    )
+                                    IconButton(onClick = { deleteConfirmRule = rule }, modifier = Modifier.size(30.dp)) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                UkiyoButton(text = "Tutup", containerColor = Prussian, onClick = { showRecurringDialog = false })
+            }
+        )
+    }
+
+    deleteConfirmRule?.let { target ->
+        UkiyoConfirmDialog(
+            title = "Hapus Jadwal Rutin?",
+            message = "Jadwal rutin \"${target.description.ifBlank { "Transaksi Rutin" }}\" (${formatIdr(target.amount)}) akan dihapus.",
+            onDismiss = { deleteConfirmRule = null },
+            onConfirm = {
+                vm.deleteRecurringRule(target.id)
+                deleteConfirmRule = null
             }
         )
     }

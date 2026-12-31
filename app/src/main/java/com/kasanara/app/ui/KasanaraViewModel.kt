@@ -14,6 +14,7 @@ import com.kasanara.app.data.db.CategoryEntity
 import com.kasanara.app.data.db.DebtEntity
 import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.KasanaraDatabase
+import com.kasanara.app.data.db.RecurringRuleEntity
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
 import com.kasanara.app.data.repository.BudgetProgress
@@ -41,6 +42,10 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
     private val db = KasanaraDatabase.getInstance(application)
     private val repo = BudgetingRepository(db)
     private val sheetsService = GoogleSheetsSyncService(application)
+    private val prefs = application.getSharedPreferences("kasanara_prefs", Context.MODE_PRIVATE)
+
+    private val _appLockEnabled = MutableStateFlow(prefs.getBoolean("app_lock_enabled", false))
+    val appLockEnabled: StateFlow<Boolean> = _appLockEnabled.asStateFlow()
 
     private val _sheetsConfig = MutableStateFlow(sheetsService.getConfig())
     val sheetsConfig: StateFlow<GoogleSheetsConfig> = _sheetsConfig.asStateFlow()
@@ -73,6 +78,9 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val debtPayments: StateFlow<List<DebtPaymentEntity>> = repo.debtPaymentsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recurringRules: StateFlow<List<RecurringRuleEntity>> = repo.recurringRulesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val totalBalance: StateFlow<Double> = wallets
@@ -119,6 +127,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repo.seedDefaultsIfEmpty()
             repo.deduplicateCategories()
+            repo.processDueRecurringRules()
             BillReminderScheduler.resyncAll(getApplication(), db.billDao().getActive())
             scheduleAutoSync(immediate = true)
         }
@@ -161,6 +170,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
             _sheetsSyncing.value = true
             runCatching {
                 val res = sheetsService.syncTwoWay(db)
+                BillReminderScheduler.resyncAll(getApplication(), db.billDao().getActive())
                 _sheetsConfig.value = sheetsService.getConfig()
                 _sheetsMessage.value = "Auto-sync: +${res.pushed} kirim, +${res.pulled} tarik"
             }
@@ -234,6 +244,13 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun renewBudgets(items: List<BudgetEntity>) {
+        viewModelScope.launch {
+            repo.renewBudgets(items)
+            scheduleAutoSync()
+        }
+    }
+
     fun saveTransactionWithSplit(
         transactionType: String,
         amount: Double,
@@ -280,6 +297,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val saved = repo.saveBill(bill)
             BillReminderScheduler.schedule(getApplication(), saved)
+            scheduleAutoSync()
         }
     }
 
@@ -287,6 +305,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repo.deleteBill(id)
             BillReminderScheduler.cancel(getApplication(), id)
+            scheduleAutoSync()
         }
     }
 
@@ -347,6 +366,36 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun saveRecurringRule(
+        transactionType: String,
+        amount: Double,
+        description: String,
+        wallet: String,
+        category: String?,
+        frequency: String,
+        nextDate: String
+    ) {
+        viewModelScope.launch {
+            repo.saveRecurringRule(transactionType, amount, description, wallet, category, frequency, nextDate)
+            repo.processDueRecurringRules()
+            scheduleAutoSync()
+        }
+    }
+
+    fun toggleRecurringRule(rule: RecurringRuleEntity) {
+        viewModelScope.launch {
+            repo.toggleRecurringRule(rule)
+            scheduleAutoSync()
+        }
+    }
+
+    fun deleteRecurringRule(id: String) {
+        viewModelScope.launch {
+            repo.deleteRecurringRule(id)
+            scheduleAutoSync()
+        }
+    }
+
     suspend fun exportBackupJson(): String = repo.exportBackupJson()
 
     suspend fun importBackupJson(rawJson: String): Int {
@@ -377,6 +426,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
                 sheetsService.handleOAuthRedirect(uri)
                 _sheetsConfig.value = sheetsService.getConfig()
                 val res = sheetsService.syncTwoWay(db)
+                BillReminderScheduler.resyncAll(getApplication(), db.billDao().getActive())
                 _sheetsConfig.value = sheetsService.getConfig()
                 _sheetsMessage.value = "Terhubung & sinkron: +${res.pushed} kirim, +${res.pulled} tarik"
             }.onFailure {
@@ -391,6 +441,7 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
             _sheetsSyncing.value = true
             runCatching {
                 val res = sheetsService.syncTwoWay(db)
+                BillReminderScheduler.resyncAll(getApplication(), db.billDao().getActive())
                 _sheetsConfig.value = sheetsService.getConfig()
                 _sheetsMessage.value = "Sinkron selesai: +${res.pushed} kirim, +${res.pulled} tarik"
             }.onFailure {
@@ -410,5 +461,10 @@ class KasanaraViewModel(application: Application) : AndroidViewModel(application
         sheetsService.saveConfig(autoSync = enabled)
         _sheetsConfig.value = sheetsService.getConfig()
         if (enabled) scheduleAutoSync(immediate = true)
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("app_lock_enabled", enabled).apply()
+        _appLockEnabled.value = enabled
     }
 }

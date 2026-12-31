@@ -47,8 +47,10 @@ import com.kasanara.app.data.repository.DomainCalculations
 import com.kasanara.app.ui.KasanaraViewModel
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoConfirmDialog
 import com.kasanara.app.ui.components.UkiyoDateField
 import com.kasanara.app.ui.components.UkiyoDropdownField
+import com.kasanara.app.ui.components.UkiyoSegmentedTabs
 import com.kasanara.app.ui.components.UkiyoTimeField
 import com.kasanara.app.ui.components.formatIdr
 import com.kasanara.app.ui.components.todayIso
@@ -90,6 +92,7 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
     var payBillTarget by remember { mutableStateOf<BillEntity?>(null) }
     var payWallet by remember { mutableStateOf("") }
     var payDate by remember { mutableStateOf(todayIso()) }
+    var deleteConfirmBill by remember { mutableStateOf<BillEntity?>(null) }
 
     val freqOpts = listOf(
         "monthly" to "Bulanan",
@@ -148,12 +151,12 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 UkiyoCard(modifier = Modifier.weight(1f)) {
-                    Text("BELUM BAYAR", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                    Text("TOTAL BELUM DIBAYAR", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
                     Spacer(Modifier.height(4.dp))
                     Text(formatIdr(totalUnpaid), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Sumi)
                 }
                 UkiyoCard(modifier = Modifier.weight(1f)) {
-                    Text("JATUH TEMPO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                    Text("SEGERA JATUH TEMPO", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
                     Spacer(Modifier.height(4.dp))
                     Text("$dueCount Tagihan", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Vermilion)
                 }
@@ -161,20 +164,14 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UkiyoButton(
-                    text = "Belum Bayar (${upcomingBills.size})",
-                    containerColor = if (activeTab == "unpaid") Prussian else WashiLight,
-                    contentColor = if (activeTab == "unpaid") Washi else Sumi,
-                    onClick = { activeTab = "unpaid" }
-                )
-                UkiyoButton(
-                    text = "Lunas (${paidBills.size})",
-                    containerColor = if (activeTab == "paid") Prussian else WashiLight,
-                    contentColor = if (activeTab == "paid") Washi else Sumi,
-                    onClick = { activeTab = "paid" }
-                )
-            }
+            UkiyoSegmentedTabs(
+                options = listOf(
+                    "unpaid" to "Belum Bayar (${upcomingBills.size})",
+                    "paid" to "Lunas (${paidBills.size})"
+                ),
+                selected = activeTab,
+                onSelect = { activeTab = it }
+            )
         }
 
         if (activeTab == "unpaid") {
@@ -233,7 +230,10 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(formatIdr(b.amount), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Vermilion)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 UkiyoButton(
                                     text = "Bayar",
                                     containerColor = Prussian,
@@ -257,11 +257,11 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
                                     bCategory = b.category
                                     bNotes = b.notes
                                     showDialog = true
-                                }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(16.dp))
+                                }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(18.dp))
                                 }
-                                IconButton(onClick = { vm.deleteBill(b.id) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
+                                IconButton(onClick = { deleteConfirmBill = b }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -276,14 +276,39 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
             } else {
                 items(paidBills, key = { it.id }) { b ->
                     UkiyoCard {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(b.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Sumi)
-                                Text("Jatuh tempo: ${b.dueDate}", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(b.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Sumi)
+                                    Text(
+                                        "Lunas",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Washi,
+                                        modifier = Modifier
+                                            .background(Prussian, RoundedCornerShape(4.dp))
+                                            .border(1.dp, Sumi, RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                                val paidDateLabel = b.lastPaidAt?.take(10)?.takeIf { it.isNotBlank() }
+                                Text(
+                                    if (paidDateLabel != null) "Dibayar: $paidDateLabel" else "Jatuh tempo: ${b.dueDate}",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    color = IndigoInk
+                                )
                             }
-                            Text(formatIdr(b.amount), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Sumi)
-                            IconButton(onClick = { vm.deleteBill(b.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(formatIdr(b.amount), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Sumi)
+                                IconButton(onClick = { deleteConfirmBill = b }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
@@ -429,6 +454,18 @@ fun BillsScreen(vm: KasanaraViewModel, onRequestNotificationPermission: () -> Un
             },
             dismissButton = {
                 UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { payBillTarget = null })
+            }
+        )
+    }
+
+    deleteConfirmBill?.let { target ->
+        UkiyoConfirmDialog(
+            title = "Hapus Tagihan?",
+            message = "Tagihan \"${target.title}\" (${formatIdr(target.amount)}) beserta pengingatnya akan dihapus.",
+            onDismiss = { deleteConfirmBill = null },
+            onConfirm = {
+                vm.deleteBill(target.id)
+                deleteConfirmBill = null
             }
         )
     }

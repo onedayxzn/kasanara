@@ -50,12 +50,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kasanara.app.data.db.BudgetEntity
+import com.kasanara.app.data.db.CategoryEntity
+import com.kasanara.app.data.repository.BudgetProgress
 import com.kasanara.app.ui.KasanaraViewModel
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoConfirmDialog
 import com.kasanara.app.ui.components.UkiyoDateField
 import com.kasanara.app.ui.components.UkiyoDropdownField
 import com.kasanara.app.ui.components.UkiyoProgressBar
+import com.kasanara.app.ui.components.UkiyoSegmentedTabs
 import com.kasanara.app.ui.components.formatIdr
 import com.kasanara.app.ui.components.parseHexColor
 import com.kasanara.app.ui.components.todayIso
@@ -81,27 +85,12 @@ fun BudgetsScreen(
             .fillMaxSize()
             .background(Washi)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            UkiyoButton(
-                text = "Anggaran",
-                containerColor = if (activeSection == "budgets") Prussian else WashiLight,
-                contentColor = if (activeSection == "budgets") Washi else Sumi,
-                modifier = Modifier.weight(1f),
-                onClick = { activeSection = "budgets" }
-            )
-            UkiyoButton(
-                text = "Tagihan",
-                containerColor = if (activeSection == "bills") Prussian else WashiLight,
-                contentColor = if (activeSection == "bills") Washi else Sumi,
-                modifier = Modifier.weight(1f),
-                onClick = { activeSection = "bills" }
-            )
-        }
+        UkiyoSegmentedTabs(
+            options = listOf("budgets" to "Anggaran", "bills" to "Tagihan"),
+            selected = activeSection,
+            onSelect = { activeSection = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+        )
 
         if (activeSection == "bills") {
             BillsScreen(vm = vm, onRequestNotificationPermission = onRequestNotificationPermission)
@@ -119,6 +108,8 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
     val groupedBudgets by vm.groupedBudgets.collectAsStateWithLifecycle()
     val today = remember { todayIso() }
     var showExpired by remember { mutableStateOf(true) }
+    var deleteConfirmCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var deleteConfirmBudget by remember { mutableStateOf<BudgetProgress?>(null) }
 
     val expiredCount = remember(groupedBudgets, today) {
         groupedBudgets.count { g ->
@@ -223,15 +214,20 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(c.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Sumi)
-                            Spacer(Modifier.width(4.dp))
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Hapus",
-                                tint = IndigoInk,
+                            Spacer(Modifier.width(2.dp))
+                            Box(
                                 modifier = Modifier
-                                    .size(14.dp)
-                                    .clickable { vm.deleteCategory(c.id) }
-                            )
+                                    .clickable { deleteConfirmCategory = c }
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = "Hapus",
+                                    tint = IndigoInk,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -326,18 +322,34 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                                 )
                             }
                         }
-                        Text(
-                            "+ Dompet",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Prussian,
-                            modifier = Modifier
-                                .background(Washi, RoundedCornerShape(6.dp))
-                                .border(1.dp, Sumi, RoundedCornerShape(6.dp))
-                                .clickable { openNewBudget(g.categoryId) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (isGroupExpired) {
+                                Text(
+                                    "Perpanjang",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Washi,
+                                    modifier = Modifier
+                                        .background(Prussian, RoundedCornerShape(6.dp))
+                                        .border(1.dp, Sumi, RoundedCornerShape(6.dp))
+                                        .clickable { vm.renewBudgets(g.items.map { it.budget }) }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Text(
+                                "+ Dompet",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Prussian,
+                                modifier = Modifier
+                                    .background(Washi, RoundedCornerShape(6.dp))
+                                    .border(1.dp, Sumi, RoundedCornerShape(6.dp))
+                                    .clickable { openNewBudget(g.categoryId) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -441,7 +453,7 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                                             )
                                         }
                                     }
-                                    Row {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                         IconButton(onClick = {
                                             editingBudget = b.budget
                                             bName = b.budget.name
@@ -451,11 +463,11 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
                                             bStart = b.budget.startDate
                                             bEnd = b.budget.endDate
                                             showBudgetDialog = true
-                                        }, modifier = Modifier.size(26.dp)) {
-                                            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(14.dp))
+                                        }, modifier = Modifier.size(34.dp)) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(16.dp))
                                         }
-                                        IconButton(onClick = { vm.deleteBudget(b.budget.id) }, modifier = Modifier.size(26.dp)) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(14.dp))
+                                        IconButton(onClick = { deleteConfirmBudget = b }, modifier = Modifier.size(34.dp)) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -648,6 +660,30 @@ private fun BudgetsContent(vm: KasanaraViewModel) {
             },
             dismissButton = {
                 UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { showBudgetDialog = false })
+            }
+        )
+    }
+
+    deleteConfirmCategory?.let { target ->
+        UkiyoConfirmDialog(
+            title = "Hapus Kategori?",
+            message = "Kategori \"${target.name}\" akan dihapus dari daftar kategori.",
+            onDismiss = { deleteConfirmCategory = null },
+            onConfirm = {
+                vm.deleteCategory(target.id)
+                deleteConfirmCategory = null
+            }
+        )
+    }
+
+    deleteConfirmBudget?.let { target ->
+        UkiyoConfirmDialog(
+            title = "Hapus Anggaran?",
+            message = "Anggaran \"${target.budget.name}\" (${target.walletName} • ${formatIdr(target.budget.amountLimit)}) akan dihapus.",
+            onDismiss = { deleteConfirmBudget = null },
+            onConfirm = {
+                vm.deleteBudget(target.budget.id)
+                deleteConfirmBudget = null
             }
         )
     }

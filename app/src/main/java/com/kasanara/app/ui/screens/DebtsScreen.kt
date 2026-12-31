@@ -48,13 +48,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kasanara.app.data.db.DebtEntity
+import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.repository.DebtItemView
 import com.kasanara.app.ui.KasanaraViewModel
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoConfirmDialog
 import com.kasanara.app.ui.components.UkiyoDateField
 import com.kasanara.app.ui.components.UkiyoDropdownField
 import com.kasanara.app.ui.components.UkiyoProgressBar
+import com.kasanara.app.ui.components.UkiyoSegmentedTabs
 import com.kasanara.app.ui.components.formatIdr
 import com.kasanara.app.ui.components.todayIso
 import com.kasanara.app.ui.theme.IndigoInk
@@ -107,6 +110,7 @@ fun DebtsScreen(vm: KasanaraViewModel) {
 
     var historyTarget by remember { mutableStateOf<DebtItemView?>(null) }
     var deleteConfirmDebt by remember { mutableStateOf<DebtEntity?>(null) }
+    var deleteConfirmPayment by remember { mutableStateOf<DebtPaymentEntity?>(null) }
 
     val filtered = remember(debtViews, filterType, showPaid, searchQuery) {
         debtViews.filter { item ->
@@ -172,7 +176,7 @@ fun DebtsScreen(vm: KasanaraViewModel) {
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     UkiyoCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
-                        Text("HUTANG KELUAR", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                        Text("HUTANG SAYA", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             formatIdr(debtSummary.totalPayableRemaining),
@@ -184,7 +188,7 @@ fun DebtsScreen(vm: KasanaraViewModel) {
                         Text("Yang harus dibayar", fontSize = 10.sp, color = IndigoInk)
                     }
                     UkiyoCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp)) {
-                        Text("PIUTANG (MASUK)", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
+                        Text("PIUTANG", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = IndigoInk)
                         Spacer(Modifier.height(4.dp))
                         Text(
                             formatIdr(debtSummary.totalReceivableRemaining),
@@ -197,28 +201,11 @@ fun DebtsScreen(vm: KasanaraViewModel) {
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("all" to "Semua", "payable" to "Keluar", "receivable" to "Piutang").forEach { (key, label) ->
-                        val active = filterType == key
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .background(if (active) Prussian else WashiLight, RoundedCornerShape(6.dp))
-                                .border(1.5.dp, Sumi, RoundedCornerShape(6.dp))
-                                .clickable { filterType = key }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                label,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (active) Washi else Sumi
-                            )
-                        }
-                    }
-                }
+                UkiyoSegmentedTabs(
+                    options = listOf("all" to "Semua", "payable" to "Hutang", "receivable" to "Piutang"),
+                    selected = filterType,
+                    onSelect = { filterType = it }
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -719,7 +706,7 @@ fun DebtsScreen(vm: KasanaraViewModel) {
                                     }
                                 }
                                 IconButton(
-                                    onClick = { vm.deleteDebtPayment(p.id) },
+                                    onClick = { deleteConfirmPayment = p },
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(Icons.Default.Delete, contentDescription = "Hapus Pembayaran", tint = Vermilion, modifier = Modifier.size(16.dp))
@@ -736,29 +723,25 @@ fun DebtsScreen(vm: KasanaraViewModel) {
     }
 
     deleteConfirmDebt?.let { target ->
-        AlertDialog(
-            onDismissRequest = { deleteConfirmDebt = null },
-            containerColor = WashiLight,
-            title = { Text("Hapus Catatan?", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Sumi) },
-            text = {
-                Text(
-                    "Menghapus catatan ${target.personName} (${formatIdr(target.totalAmount)}) juga akan membatalkan transaksi dompet yang terkait.",
-                    fontSize = 13.sp,
-                    color = IndigoInk
-                )
-            },
-            dismissButton = {
-                UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { deleteConfirmDebt = null })
-            },
-            confirmButton = {
-                UkiyoButton(
-                    text = "Hapus",
-                    containerColor = Vermilion,
-                    onClick = {
-                        vm.deleteDebt(target.id)
-                        deleteConfirmDebt = null
-                    }
-                )
+        UkiyoConfirmDialog(
+            title = "Hapus Catatan?",
+            message = "Menghapus catatan ${target.personName} (${formatIdr(target.totalAmount)}) juga akan membatalkan transaksi dompet yang terkait.",
+            onDismiss = { deleteConfirmDebt = null },
+            onConfirm = {
+                vm.deleteDebt(target.id)
+                deleteConfirmDebt = null
+            }
+        )
+    }
+
+    deleteConfirmPayment?.let { target ->
+        UkiyoConfirmDialog(
+            title = "Hapus Riwayat Pembayaran?",
+            message = "Pembayaran sebesar ${formatIdr(target.amount)} pada ${target.date} akan dihapus dan transaksi dompet terkait (jika ada) akan dibatalkan.",
+            onDismiss = { deleteConfirmPayment = null },
+            onConfirm = {
+                vm.deleteDebtPayment(target.id)
+                deleteConfirmPayment = null
             }
         )
     }

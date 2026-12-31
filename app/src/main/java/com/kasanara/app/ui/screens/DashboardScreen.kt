@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.HorizontalDivider
@@ -39,9 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kasanara.app.ui.KasanaraViewModel
+import com.kasanara.app.data.repository.DomainCalculations
 import com.kasanara.app.ui.components.BarChartCanvas
 import com.kasanara.app.ui.components.ChartSlice
 import com.kasanara.app.ui.components.DoughnutChartCanvas
+import com.kasanara.app.ui.components.MonthlyTrendChartCanvas
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
 import com.kasanara.app.ui.components.UkiyoDateField
@@ -114,6 +119,7 @@ fun DashboardScreen(
     }
 
     val dueSoonBills = remember(upcomingBills) { upcomingBills.filter { it.daysLeft <= 7 }.take(3) }
+    val monthlyTrend = remember(transactions) { DomainCalculations.computeMonthlyTrend(transactions, monthsCount = 6) }
 
     LazyColumn(
         modifier = Modifier
@@ -131,7 +137,7 @@ fun DashboardScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Dashboard Keuangan",
+                            "Ringkasan Keuangan",
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
@@ -267,7 +273,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "TOTAL SALDO SELURUH DOMPET",
+                        "TOTAL SALDO AKTIF",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         color = Washi.copy(alpha = 0.8f)
@@ -292,11 +298,46 @@ fun DashboardScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Tersebar di ${wallets.size} dompet aktif",
+                    "Dari ${wallets.size} dompet aktif",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     color = Washi.copy(alpha = 0.8f)
                 )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    Triple("Dompet", Icons.Default.Wallet, onNavigateWallets),
+                    Triple("Anggaran", Icons.Default.PieChart, onNavigateBudgets),
+                    Triple("Tagihan", Icons.Default.ReceiptLong, onNavigateBills),
+                    Triple("Hutang", Icons.Default.RequestQuote, onNavigateDebts)
+                ).forEach { (label, icon, onClick) ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(WashiLight, RoundedCornerShape(8.dp))
+                            .border(1.5.dp, Sumi, RoundedCornerShape(8.dp))
+                            .clickable(onClick = onClick)
+                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                    ) {
+                        Icon(icon, contentDescription = label, tint = Prussian, modifier = Modifier.size(18.dp))
+                        Text(
+                            label,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Sumi,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
 
@@ -326,7 +367,7 @@ fun DashboardScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("HUTANG KELUAR", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text("HUTANG SAYA", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
                             Text(
                                 formatIdr(debtSummary.totalPayableRemaining),
                                 fontFamily = FontFamily.Monospace,
@@ -336,7 +377,7 @@ fun DashboardScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("PIUTANG (MASUK)", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
+                            Text("PIUTANG", fontFamily = FontFamily.Monospace, fontSize = 9.sp, color = IndigoInk)
                             Text(
                                 formatIdr(debtSummary.totalReceivableRemaining),
                                 fontFamily = FontFamily.Monospace,
@@ -430,6 +471,14 @@ fun DashboardScreen(
                 Text("Arus Kas", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Sumi)
                 Spacer(Modifier.height(10.dp))
                 BarChartCanvas(totalIncome, totalExpense)
+            }
+        }
+
+        item {
+            UkiyoCard {
+                Text("Tren 6 Bulan Terakhir", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Sumi)
+                Spacer(Modifier.height(8.dp))
+                MonthlyTrendChartCanvas(monthlyTrend)
             }
         }
 

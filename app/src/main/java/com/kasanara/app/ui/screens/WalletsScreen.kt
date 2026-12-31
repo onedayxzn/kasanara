@@ -40,8 +40,10 @@ import com.kasanara.app.data.db.WalletEntity
 import com.kasanara.app.ui.KasanaraViewModel
 import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.components.UkiyoCard
+import com.kasanara.app.ui.components.UkiyoConfirmDialog
 import com.kasanara.app.ui.components.UkiyoDateField
 import com.kasanara.app.ui.components.UkiyoDropdownField
+import com.kasanara.app.ui.components.UkiyoSegmentedTabs
 import com.kasanara.app.ui.components.formatIdr
 import com.kasanara.app.ui.components.todayIso
 import com.kasanara.app.ui.theme.IndigoInk
@@ -60,27 +62,12 @@ fun WalletsScreen(vm: KasanaraViewModel, initialTab: String = "wallets") {
             .fillMaxSize()
             .background(Washi)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            UkiyoButton(
-                text = "Saldo Dompet",
-                containerColor = if (activeSection == "wallets") Prussian else WashiLight,
-                contentColor = if (activeSection == "wallets") Washi else Sumi,
-                modifier = Modifier.weight(1f),
-                onClick = { activeSection = "wallets" }
-            )
-            UkiyoButton(
-                text = "Hutang",
-                containerColor = if (activeSection == "debts") Prussian else WashiLight,
-                contentColor = if (activeSection == "debts") Washi else Sumi,
-                modifier = Modifier.weight(1f),
-                onClick = { activeSection = "debts" }
-            )
-        }
+        UkiyoSegmentedTabs(
+            options = listOf("wallets" to "Saldo Dompet", "debts" to "Hutang & Piutang"),
+            selected = activeSection,
+            onSelect = { activeSection = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+        )
 
         if (activeSection == "debts") {
             DebtsScreen(vm = vm)
@@ -107,6 +94,7 @@ private fun WalletsContent(vm: KasanaraViewModel) {
     var transferAmt by remember { mutableStateOf("") }
     var transferDate by remember { mutableStateOf(todayIso()) }
     var transferDesc by remember { mutableStateOf("") }
+    var deleteConfirmWallet by remember { mutableStateOf<WalletEntity?>(null) }
 
     val walletTypes = listOf("bank" to "Rekening Bank", "cash" to "Tunai", "ewallet" to "E-Wallet", "investment" to "Investasi")
 
@@ -124,7 +112,7 @@ private fun WalletsContent(vm: KasanaraViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Dompet & Saldo", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
+                    Text("Daftar Dompet", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
                     Text("Total: ${formatIdr(totalBalance)}", fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Prussian, fontWeight = FontWeight.Bold)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +178,7 @@ private fun WalletsContent(vm: KasanaraViewModel) {
                             }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Edit", tint = IndigoInk, modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { vm.deleteWallet(w.id) }) {
+                            IconButton(onClick = { deleteConfirmWallet = w }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = Vermilion, modifier = Modifier.size(18.dp))
                             }
                         }
@@ -306,6 +294,18 @@ private fun WalletsContent(vm: KasanaraViewModel) {
             },
             dismissButton = {
                 UkiyoButton(text = "Batal", containerColor = Washi, contentColor = Sumi, onClick = { showTransferDialog = false })
+            }
+        )
+    }
+
+    deleteConfirmWallet?.let { target ->
+        UkiyoConfirmDialog(
+            title = "Hapus Dompet?",
+            message = "Dompet \"${target.name}\" (${formatIdr(target.currentBalance)}) akan dihapus dari daftar aktif.",
+            onDismiss = { deleteConfirmWallet = null },
+            onConfirm = {
+                vm.deleteWallet(target.id)
+                deleteConfirmWallet = null
             }
         )
     }

@@ -5,7 +5,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.activity.viewModels
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -32,8 +34,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -63,6 +69,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kasanara.app.ui.KasanaraViewModel
+import com.kasanara.app.ui.components.UkiyoButton
 import com.kasanara.app.ui.screens.BackupSyncScreen
 import com.kasanara.app.ui.screens.BudgetsScreen
 import com.kasanara.app.ui.screens.DashboardScreen
@@ -77,7 +84,7 @@ import com.kasanara.app.ui.theme.Vermilion
 import com.kasanara.app.ui.theme.Washi
 import com.kasanara.app.ui.theme.WashiLight
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: KasanaraViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,7 +92,81 @@ class MainActivity : ComponentActivity() {
         intent?.data?.let { vm.handleOAuthUri(it) }
         setContent {
             KasanaraTheme {
-                KasanaraApp(vm)
+                val appLockEnabled by vm.appLockEnabled.collectAsStateWithLifecycle()
+                var unlocked by remember { mutableStateOf(!appLockEnabled) }
+                var authError by remember { mutableStateOf("") }
+
+                val promptAuth = {
+                    val executor = ContextCompat.getMainExecutor(this)
+                    val prompt = BiometricPrompt(
+                        this,
+                        executor,
+                        object : BiometricPrompt.AuthenticationCallback() {
+                            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                unlocked = true
+                                authError = ""
+                            }
+
+                            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                                if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                                    errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                ) {
+                                    authError = errString.toString()
+                                }
+                            }
+                        }
+                    )
+                    val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    val info = BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("Buka Kasanara")
+                        .setSubtitle("Verifikasi identitas Anda untuk melihat data keuangan")
+                        .setAllowedAuthenticators(authenticators)
+                        .build()
+                    prompt.authenticate(info)
+                }
+
+                LaunchedEffect(appLockEnabled) {
+                    if (!appLockEnabled) {
+                        unlocked = true
+                    } else if (!unlocked) {
+                        promptAuth()
+                    }
+                }
+
+                if (appLockEnabled && !unlocked) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Washi)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .background(Prussian, RoundedCornerShape(12.dp))
+                                    .border(2.dp, Sumi, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = Washi, modifier = Modifier.size(28.dp))
+                            }
+                            Text("Kasanara Terkunci", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Sumi)
+                            Text("Gunakan sidik jari atau PIN perangkat untuk melanjutkan.", fontSize = 13.sp, color = IndigoInk)
+                            if (authError.isNotBlank()) {
+                                Text(authError, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Vermilion)
+                            }
+                            UkiyoButton(text = "Buka Kunci", containerColor = Prussian, onClick = promptAuth)
+                        }
+                    }
+                } else {
+                    KasanaraApp(vm)
+                }
             }
         }
     }
@@ -130,12 +211,37 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
         }
     }
 
+    val navigateToTab: (String) -> Unit = { route ->
+        if (route == "dashboard") {
+            if (!navController.popBackStack("dashboard", inclusive = false)) {
+                navController.navigate("dashboard") { launchSingleTop = true }
+            }
+        } else {
+            navController.navigate(route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
+    val navigateToSection: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+        }
+    }
+
     val tabs = listOf(
-        NavTab("dashboard", "Home", Icons.Default.Dashboard),
+        NavTab("dashboard", "Beranda", Icons.Default.Dashboard),
         NavTab("wallets", "Dompet", Icons.Default.Wallet),
         NavTab("transactions", "Catat", Icons.Default.SwapHoriz),
-        NavTab("budgets", "Budget", Icons.Default.PieChart),
-        NavTab("backup", "Sheets", Icons.Default.Backup)
+        NavTab("budgets", "Anggaran", Icons.Default.PieChart),
+        NavTab("backup", "Settings", Icons.Default.Settings)
     )
     val sheetsCfg by vm.sheetsConfig.collectAsStateWithLifecycle()
 
@@ -202,9 +308,9 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
                                 expanded = showNotifications,
                                 vm = vm,
                                 onDismiss = { showNotifications = false },
-                                onOpenBillsTab = { navController.navigate("budgets?tab=bills") { launchSingleTop = true } },
-                                onOpenBudgetsTab = { navController.navigate("budgets?tab=budgets") { launchSingleTop = true } },
-                                onOpenDebtsTab = { navController.navigate("wallets?tab=debts") { launchSingleTop = true } }
+                                onOpenBillsTab = { navigateToSection("budgets?tab=bills") },
+                                onOpenBudgetsTab = { navigateToSection("budgets?tab=budgets") },
+                                onOpenDebtsTab = { navigateToSection("wallets?tab=debts") }
                             )
                         }
 
@@ -238,7 +344,7 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceAround
                 ) {
                     tabs.forEach { tab ->
@@ -246,14 +352,9 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .clickable {
-                                    navController.navigate(tab.route) {
-                                        popUpTo("dashboard") { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .weight(1f)
+                                .clickable { navigateToTab(tab.route) }
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
                         ) {
                             Icon(
                                 tab.icon,
@@ -283,10 +384,10 @@ private fun KasanaraApp(vm: KasanaraViewModel = viewModel()) {
                 composable("dashboard") {
                     DashboardScreen(
                         vm = vm,
-                        onNavigateBills = { navController.navigate("budgets?tab=bills") { launchSingleTop = true } },
-                        onNavigateWallets = { navController.navigate("wallets?tab=wallets") { launchSingleTop = true } },
-                        onNavigateBudgets = { navController.navigate("budgets?tab=budgets") { launchSingleTop = true } },
-                        onNavigateDebts = { navController.navigate("wallets?tab=debts") { launchSingleTop = true } }
+                        onNavigateBills = { navigateToSection("budgets?tab=bills") },
+                        onNavigateWallets = { navigateToSection("wallets?tab=wallets") },
+                        onNavigateBudgets = { navigateToSection("budgets?tab=budgets") },
+                        onNavigateDebts = { navigateToSection("wallets?tab=debts") }
                     )
                 }
                 composable(
