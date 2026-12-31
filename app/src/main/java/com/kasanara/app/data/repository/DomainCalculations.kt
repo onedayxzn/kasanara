@@ -56,6 +56,13 @@ data class CategoryDedupPlan(
     val remap: Map<String, String>
 )
 
+data class MonthlyTrendPoint(
+    val label: String,
+    val yearMonth: String,
+    val income: Double,
+    val expense: Double
+)
+
 data class DebtItemView(
     val debt: DebtEntity,
     val remainingAmount: Double,
@@ -85,6 +92,7 @@ object DomainCalculations {
     ): List<WalletEntity> {
         val activeTxs = transactions.filter { !it.isDeleted }
         return wallets.map { w ->
+            if (w.isDeleted) return@map w
             var bal = w.initialBalance
             for (tx in activeTxs) {
                 when (tx.transactionType) {
@@ -397,5 +405,69 @@ object DomainCalculations {
             }
         }
         return CategoryDedupPlan(keep = keep, duplicateIds = duplicateIds, remap = remap)
+    }
+
+    fun renewBudgetDates(
+        startDate: String,
+        endDate: String,
+        period: String,
+        today: LocalDate = LocalDate.now()
+    ): Pair<String, String> {
+        val baseStart = runCatching { LocalDate.parse(startDate) }.getOrElse { today.withDayOfMonth(1) }
+        val baseEnd = runCatching { LocalDate.parse(endDate) }.getOrElse { baseStart.withDayOfMonth(baseStart.lengthOfMonth()) }
+        return when (period) {
+            "weekly" -> {
+                val nextStart = baseEnd.plusDays(1)
+                nextStart.toString() to nextStart.plusDays(6).toString()
+            }
+            "yearly" -> {
+                val nextStart = baseStart.plusYears(1)
+                val nextEnd = baseEnd.plusYears(1)
+                nextStart.toString() to nextEnd.toString()
+            }
+            else -> {
+                val nextMonth = baseStart.plusMonths(1)
+                val nextStart = if (baseStart.dayOfMonth == 1) nextMonth.withDayOfMonth(1) else baseEnd.plusDays(1)
+                val nextEnd = if (baseStart.dayOfMonth == 1 && baseEnd.dayOfMonth == baseEnd.lengthOfMonth()) {
+                    nextStart.withDayOfMonth(nextStart.lengthOfMonth())
+                } else {
+                    val spanDays = max(0L, ChronoUnit.DAYS.between(baseStart, baseEnd))
+                    nextStart.plusDays(spanDays)
+                }
+                nextStart.toString() to nextEnd.toString()
+            }
+        }
+    }
+
+    fun computeMonthlyTrend(
+        transactions: List<TransactionEntity>,
+        monthsCount: Int = 6,
+        today: LocalDate = LocalDate.now()
+    ): List<MonthlyTrendPoint> {
+        val count = monthsCount.coerceAtLeast(1)
+        val monthFmt = java.time.format.DateTimeFormatter.ofPattern("MMM", java.util.Locale("id", "ID"))
+        val ymFmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM")
+        val months = (count - 1 downTo 0).map { offset ->
+            today.withDayOfMonth(1).minusMonths(offset.toLong())
+        }
+        val incomeMap = HashMap<String, Double>()
+        val expenseMap = HashMap<String, Double>()
+        for (tx in transactions) {
+            if (tx.isDeleted || tx.date.length < 7) continue
+            val ym = tx.date.substring(0, 7)
+            when (tx.transactionType) {
+                "income" -> incomeMap[ym] = (incomeMap[ym] ?: 0.0) + tx.amount
+                "expense" -> expenseMap[ym] = (expenseMap[ym] ?: 0.0) + tx.amount
+            }
+        }
+        return months.map { d ->
+            val ym = d.format(ymFmt)
+            MonthlyTrendPoint(
+                label = d.format(monthFmt),
+                yearMonth = ym,
+                income = incomeMap[ym] ?: 0.0,
+                expense = expenseMap[ym] ?: 0.0
+            )
+        }
     }
 }

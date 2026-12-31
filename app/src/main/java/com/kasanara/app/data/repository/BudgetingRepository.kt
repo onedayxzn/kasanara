@@ -7,6 +7,7 @@ import com.kasanara.app.data.backup.BackupCategory
 import com.kasanara.app.data.backup.BackupDebt
 import com.kasanara.app.data.backup.BackupDebtPayment
 import com.kasanara.app.data.backup.BackupPayload
+import com.kasanara.app.data.backup.BackupRecurringRule
 import com.kasanara.app.data.backup.BackupTransaction
 import com.kasanara.app.data.backup.BackupWallet
 import com.kasanara.app.data.db.BillEntity
@@ -15,6 +16,7 @@ import com.kasanara.app.data.db.CategoryEntity
 import com.kasanara.app.data.db.DebtEntity
 import com.kasanara.app.data.db.DebtPaymentEntity
 import com.kasanara.app.data.db.KasanaraDatabase
+import com.kasanara.app.data.db.RecurringRuleEntity
 import com.kasanara.app.data.db.TransactionEntity
 import com.kasanara.app.data.db.WalletEntity
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +39,7 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
     val billsFlow: Flow<List<BillEntity>> = db.billDao().observeAll()
     val debtsFlow: Flow<List<DebtEntity>> = db.debtDao().observeAll()
     val debtPaymentsFlow: Flow<List<DebtPaymentEntity>> = db.debtPaymentDao().observeAll()
+    val recurringRulesFlow: Flow<List<RecurringRuleEntity>> = db.recurringRuleDao().observeAll()
 
     private fun nowIso(): String = Instant.now().toString()
     private fun newId(): String = UUID.randomUUID().toString()
@@ -200,6 +203,30 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
 
     suspend fun deleteBudget(id: String) {
         db.budgetDao().softDelete(id, nowIso())
+    }
+
+    suspend fun renewBudgets(items: List<BudgetEntity>) {
+        if (items.isEmpty()) return
+        val now = nowIso()
+        val existingKeys = db.budgetDao().getActive()
+            .map { Triple(it.category, it.wallet ?: "", it.startDate to it.endDate) }
+            .toHashSet()
+        val renewed = items.mapNotNull { b ->
+            val (nextStart, nextEnd) = DomainCalculations.renewBudgetDates(b.startDate, b.endDate, b.period)
+            val key = Triple(b.category, b.wallet ?: "", nextStart to nextEnd)
+            if (existingKeys.contains(key)) return@mapNotNull null
+            existingKeys.add(key)
+            b.copy(
+                id = newId(),
+                startDate = nextStart,
+                endDate = nextEnd,
+                isDeleted = false,
+                updatedAt = now
+            )
+        }
+        if (renewed.isNotEmpty()) {
+            db.budgetDao().upsertAll(renewed)
+        }
     }
 
     suspend fun saveTransaction(
@@ -468,6 +495,80 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
         recalculateBalances()
     }
 
+    suspend fun saveRecurringRule(
+        transactionType: String,
+        amount: Double,
+        description: String,
+        wallet: String,
+        category: String?,
+        frequency: String,
+        nextDate: String
+    ) {
+        db.recurringRuleDao().upsert(
+            RecurringRuleEntity(
+                id = newId(),
+                transactionType = transactionType,
+                amount = amount,
+                description = description.trim(),
+                wallet = wallet,
+                category = category?.takeIf { it.isNotBlank() },
+                frequency = frequency,
+                nextDate = nextDate,
+                isActive = true,
+                isDeleted = false,
+                updatedAt = nowIso()
+            )
+        )
+    }
+
+    suspend fun toggleRecurringRule(rule: RecurringRuleEntity) {
+        db.recurringRuleDao().upsert(
+            rule.copy(isActive = !rule.isActive, updatedAt = nowIso())
+        )
+    }
+
+    suspend fun deleteRecurringRule(id: String) {
+        db.recurringRuleDao().softDelete(id, nowIso())
+    }
+
+    suspend fun processDueRecurringRules(today: String = java.time.LocalDate.now().toString()): Int {
+        val rules = db.recurringRuleDao().getActive().filter { it.isActive && it.nextDate.isNotBlank() && it.nextDate <= today }
+        if (rules.isEmpty()) return 0
+        val now = nowIso()
+        var postedCount = 0
+        db.withTransaction {
+            for (rule in rules) {
+                var cursorDate = rule.nextDate
+                var guard = 0
+                while (cursorDate <= today && guard < 24) {
+                    db.transactionDao().upsert(
+                        TransactionEntity(
+                            id = newId(),
+                            transactionType = rule.transactionType,
+                            amount = rule.amount,
+                            date = cursorDate,
+                            description = rule.description.ifBlank { if (rule.transactionType == "income") "Pemasukan Rutin" else "Pengeluaran Rutin" },
+                            wallet = rule.wallet,
+                            targetWallet = null,
+                            category = rule.category,
+                            budget = null,
+                            isDeleted = false,
+                            updatedAt = now
+                        )
+                    )
+                    postedCount++
+                    val advanced = DomainCalculations.advanceDueDate(cursorDate, rule.frequency)
+                    if (advanced == cursorDate) break
+                    cursorDate = advanced
+                    guard++
+                }
+                db.recurringRuleDao().upsert(rule.copy(nextDate = cursorDate, updatedAt = now))
+            }
+        }
+        if (postedCount > 0) recalculateBalances()
+        return postedCount
+    }
+
     suspend fun exportBackupJson(): String {
         val payload = BackupPayload(
             exportedAt = nowIso(),
@@ -491,6 +592,9 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
             },
             debtPayments = db.debtPaymentDao().getActive().map {
                 BackupDebtPayment(it.id, it.debtId, it.amount, it.date, it.wallet, it.affectWallet, it.notes, it.transactionId, it.isDeleted, it.updatedAt)
+            },
+            recurringRules = db.recurringRuleDao().getActive().map {
+                BackupRecurringRule(it.id, it.transactionType, it.amount, it.description, it.wallet, it.category, it.frequency, it.nextDate, it.isActive, it.isDeleted, it.updatedAt)
             }
         )
         return json.encodeToString(payload)
@@ -534,9 +638,15 @@ class BudgetingRepository(private val db: KasanaraDatabase) {
                     DebtPaymentEntity(it.id, it.debtId, it.amount, it.date, it.wallet, it.affectWallet, it.notes, it.transactionId, it.isDeleted, it.updatedAt)
                 })
             }
+            if (payload.recurringRules.isNotEmpty()) {
+                db.recurringRuleDao().upsertAll(payload.recurringRules.map {
+                    RecurringRuleEntity(it.id, it.transactionType, it.amount, it.description, it.wallet, it.category, it.frequency, it.nextDate, it.isActive, it.isDeleted, it.updatedAt)
+                })
+            }
         }
         recalculateBalances()
         deduplicateCategories()
-        return payload.wallets.size + payload.transactions.size + payload.budgets.size + payload.bills.size + payload.debts.size + payload.debtPayments.size
+        processDueRecurringRules()
+        return payload.wallets.size + payload.transactions.size + payload.budgets.size + payload.bills.size + payload.debts.size + payload.debtPayments.size + payload.recurringRules.size
     }
 }

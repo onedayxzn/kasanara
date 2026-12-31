@@ -76,6 +76,8 @@ class GoogleSheetsSyncService(context: Context) {
         private val TX_COLS = listOf("id", "transaction_type", "amount", "date", "description", "wallet", "target_wallet", "category", "budget", "is_deleted", "updated_at")
         private val DEBT_COLS = listOf("id", "debt_type", "person_name", "title", "total_amount", "paid_amount", "date", "due_date", "wallet", "affect_wallet", "status", "is_installment", "installment_frequency", "installment_count", "notes", "initial_tx_id", "is_deleted", "updated_at")
         private val DEBT_PAYMENT_COLS = listOf("id", "debt_id", "amount", "date", "wallet", "affect_wallet", "notes", "transaction_id", "is_deleted", "updated_at")
+        private val BILL_COLS = listOf("id", "title", "amount", "due_date", "frequency", "interval_count", "remind_days_before", "remind_time", "wallet", "category", "notes", "is_paid", "last_paid_at", "is_deleted", "updated_at")
+        private val RECURRING_COLS = listOf("id", "transaction_type", "amount", "description", "wallet", "category", "frequency", "next_date", "is_active", "is_deleted", "updated_at")
     }
 
     private fun getOrCreateSecretKey(): SecretKey {
@@ -373,7 +375,7 @@ class GoogleSheetsSyncService(context: Context) {
     suspend fun syncTwoWay(db: KasanaraDatabase): SyncResult = withContext(Dispatchers.IO) {
         val token = getValidAccessToken()
         val sheetId = ensureSpreadsheet(token)
-        ensureSheetTabs(token, sheetId, listOf("Debts", "DebtPayments"))
+        ensureSheetTabs(token, sheetId, listOf("Bills", "Debts", "DebtPayments", "RecurringRules"))
         var pulled = 0
         var pushed = 0
 
@@ -393,7 +395,7 @@ class GoogleSheetsSyncService(context: Context) {
                 updatedAt = r.getOrNull(7)?.ifBlank { now } ?: now
             )
         }
-        val localWallets = db.walletDao().getActive()
+        val localWallets = db.walletDao().getAll()
         val mergedWallets = mergeByUpdatedAt(localWallets, remoteWallets, { it.id }, { it.updatedAt }) { pulled++ }
 
         // 2. Categories
@@ -427,7 +429,7 @@ class GoogleSheetsSyncService(context: Context) {
                 updatedAt = r.getOrNull(9)?.ifBlank { now } ?: now
             )
         }
-        val localBudgets = db.budgetDao().getActive()
+        val localBudgets = db.budgetDao().getAll()
         val mergedBudgets = mergeByUpdatedAt(localBudgets, remoteBudgets, { it.id }, { it.updatedAt }) { pulled++ }
 
         // 4. Transactions
@@ -447,7 +449,7 @@ class GoogleSheetsSyncService(context: Context) {
                 updatedAt = r.getOrNull(10)?.ifBlank { now } ?: now
             )
         }
-        val localTxs = db.transactionDao().getActive()
+        val localTxs = db.transactionDao().getAll()
         val mergedTxs = mergeByUpdatedAt(localTxs, remoteTxs, { it.id }, { it.updatedAt }) { pulled++ }
 
         // 5. Debts
@@ -477,7 +479,7 @@ class GoogleSheetsSyncService(context: Context) {
                 updatedAt = r.getOrNull(17)?.ifBlank { now } ?: now
             )
         }
-        val localDebts = db.debtDao().getActive()
+        val localDebts = db.debtDao().getAll()
         val mergedDebts = mergeByUpdatedAt(localDebts, remoteDebts, { it.id }, { it.updatedAt }) { pulled++ }
 
         // 6. DebtPayments
@@ -496,8 +498,52 @@ class GoogleSheetsSyncService(context: Context) {
                 updatedAt = r.getOrNull(9)?.ifBlank { now } ?: now
             )
         }
-        val localDebtPayments = db.debtPaymentDao().getActive()
+        val localDebtPayments = db.debtPaymentDao().getAll()
         val mergedDebtPayments = mergeByUpdatedAt(localDebtPayments, remoteDebtPayments, { it.id }, { it.updatedAt }) { pulled++ }
+
+        // 7. Bills
+        val remoteBills = readSheetRows(token, sheetId, "Bills").drop(1).mapNotNull { r ->
+            val id = r.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            com.kasanara.app.data.db.BillEntity(
+                id = id,
+                title = r.getOrNull(1) ?: "Tagihan",
+                amount = parseNum(r.getOrNull(2)),
+                dueDate = r.getOrNull(3) ?: "",
+                frequency = r.getOrNull(4)?.ifBlank { "monthly" } ?: "monthly",
+                intervalCount = parseNum(r.getOrNull(5)).toInt().coerceAtLeast(1),
+                remindDaysBefore = parseNum(r.getOrNull(6)).toInt().coerceAtLeast(0),
+                remindTime = r.getOrNull(7)?.ifBlank { "09:00" } ?: "09:00",
+                wallet = r.getOrNull(8) ?: "",
+                category = r.getOrNull(9) ?: "",
+                notes = r.getOrNull(10) ?: "",
+                isPaid = r.getOrNull(11).equals("true", ignoreCase = true),
+                lastPaidAt = r.getOrNull(12)?.takeIf { it.isNotBlank() },
+                isDeleted = r.getOrNull(13).equals("true", ignoreCase = true),
+                updatedAt = r.getOrNull(14)?.ifBlank { now } ?: now
+            )
+        }
+        val localBills = db.billDao().getAll()
+        val mergedBills = mergeByUpdatedAt(localBills, remoteBills, { it.id }, { it.updatedAt }) { pulled++ }
+
+        // 8. RecurringRules
+        val remoteRecurring = readSheetRows(token, sheetId, "RecurringRules").drop(1).mapNotNull { r ->
+            val id = r.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            com.kasanara.app.data.db.RecurringRuleEntity(
+                id = id,
+                transactionType = r.getOrNull(1)?.ifBlank { "income" } ?: "income",
+                amount = parseNum(r.getOrNull(2)),
+                description = r.getOrNull(3) ?: "",
+                wallet = r.getOrNull(4) ?: "",
+                category = r.getOrNull(5)?.takeIf { it.isNotBlank() },
+                frequency = r.getOrNull(6)?.ifBlank { "monthly" } ?: "monthly",
+                nextDate = r.getOrNull(7) ?: "",
+                isActive = !r.getOrNull(8).equals("false", ignoreCase = true),
+                isDeleted = r.getOrNull(9).equals("true", ignoreCase = true),
+                updatedAt = r.getOrNull(10)?.ifBlank { now } ?: now
+            )
+        }
+        val localRecurring = db.recurringRuleDao().getAll()
+        val mergedRecurring = mergeByUpdatedAt(localRecurring, remoteRecurring, { it.id }, { it.updatedAt }) { pulled++ }
 
         val recalcWallets = DomainCalculations.recalculateWalletBalances(mergedWallets, mergedTxs, now)
 
@@ -524,6 +570,14 @@ class GoogleSheetsSyncService(context: Context) {
             val mapped = tx.category?.let { dedupPlan.remap[it] }
             if (mapped != null) tx.copy(category = mapped, updatedAt = now) else tx
         }
+        val remappedBills = if (dedupPlan.remap.isEmpty()) mergedBills else mergedBills.map { bill ->
+            val mapped = dedupPlan.remap[bill.category]
+            if (mapped != null) bill.copy(category = mapped, updatedAt = now) else bill
+        }
+        val remappedRecurring = if (dedupPlan.remap.isEmpty()) mergedRecurring else mergedRecurring.map { rule ->
+            val mapped = rule.category?.let { dedupPlan.remap[it] }
+            if (mapped != null) rule.copy(category = mapped, updatedAt = now) else rule
+        }
 
         db.withTransaction {
             db.walletDao().upsertAll(recalcWallets)
@@ -532,9 +586,8 @@ class GoogleSheetsSyncService(context: Context) {
             db.transactionDao().upsertAll(remappedTxs)
             db.debtDao().upsertAll(mergedDebts)
             db.debtPaymentDao().upsertAll(mergedDebtPayments)
-            for ((oldId, targetId) in dedupPlan.remap) {
-                db.billDao().remapCategory(oldId, targetId, now)
-            }
+            db.billDao().upsertAll(remappedBills)
+            db.recurringRuleDao().upsertAll(remappedRecurring)
         }
 
         // Push merged active rows to Google Sheets
@@ -544,6 +597,8 @@ class GoogleSheetsSyncService(context: Context) {
         val activeT = remappedTxs.filter { !it.isDeleted }
         val activeD = mergedDebts.filter { !it.isDeleted }
         val activeDP = mergedDebtPayments.filter { !it.isDeleted }
+        val activeBills = remappedBills.filter { !it.isDeleted }
+        val activeRecurring = remappedRecurring.filter { !it.isDeleted }
 
         writeSheetRows(token, sheetId, "Wallets", WALLET_COLS, activeW.map {
             listOf(it.id, it.name, it.walletType, it.currency, it.initialBalance.toString(), it.currentBalance.toString(), it.isDeleted.toString(), it.updatedAt)
@@ -563,7 +618,13 @@ class GoogleSheetsSyncService(context: Context) {
         writeSheetRows(token, sheetId, "DebtPayments", DEBT_PAYMENT_COLS, activeDP.map {
             listOf(it.id, it.debtId, it.amount.toString(), it.date, it.wallet, it.affectWallet.toString(), it.notes, it.transactionId ?: "", it.isDeleted.toString(), it.updatedAt)
         })
-        pushed = activeW.size + activeC.size + activeB.size + activeT.size + activeD.size + activeDP.size
+        writeSheetRows(token, sheetId, "Bills", BILL_COLS, activeBills.map {
+            listOf(it.id, it.title, it.amount.toString(), it.dueDate, it.frequency, it.intervalCount.toString(), it.remindDaysBefore.toString(), it.remindTime, it.wallet, it.category, it.notes, it.isPaid.toString(), it.lastPaidAt ?: "", it.isDeleted.toString(), it.updatedAt)
+        })
+        writeSheetRows(token, sheetId, "RecurringRules", RECURRING_COLS, activeRecurring.map {
+            listOf(it.id, it.transactionType, it.amount.toString(), it.description, it.wallet, it.category ?: "", it.frequency, it.nextDate, it.isActive.toString(), it.isDeleted.toString(), it.updatedAt)
+        })
+        pushed = activeW.size + activeC.size + activeB.size + activeT.size + activeD.size + activeDP.size + activeBills.size + activeRecurring.size
 
         SyncResult(pushed = pushed, pulled = pulled, spreadsheetId = sheetId)
     }

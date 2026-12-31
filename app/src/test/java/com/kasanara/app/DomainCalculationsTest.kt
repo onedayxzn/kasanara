@@ -145,4 +145,54 @@ class DomainCalculationsTest {
         assertEquals("uuid-belanja-old", plan.remap["default-belanja"])
         assertEquals(2, plan.duplicateIds.size)
     }
+
+    @Test
+    fun recalculateWalletBalances_preservesDeletedWalletsUnchanged() {
+        val deletedTime = "2026-12-30T10:00:00Z"
+        val wallets = listOf(
+            WalletEntity(id = "w1", name = "Active", initialBalance = 100_000.0, updatedAt = "2026-12-01T00:00:00Z"),
+            WalletEntity(id = "w2", name = "Deleted", initialBalance = 50_000.0, currentBalance = 50_000.0, isDeleted = true, updatedAt = deletedTime)
+        )
+        val txs = listOf(
+            TransactionEntity(id = "t1", transactionType = "income", amount = 25_000.0, wallet = "w1"),
+            TransactionEntity(id = "t2", transactionType = "income", amount = 99_000.0, wallet = "w2")
+        )
+        val result = DomainCalculations.recalculateWalletBalances(wallets, txs, "2026-12-31T00:00:00Z")
+        assertEquals(125_000.0, result[0].currentBalance, 0.01)
+        assertEquals("2026-12-31T00:00:00Z", result[0].updatedAt)
+        assertEquals(true, result[1].isDeleted)
+        assertEquals(50_000.0, result[1].currentBalance, 0.01)
+        assertEquals(deletedTime, result[1].updatedAt)
+    }
+
+    @Test
+    fun renewBudgetDates_advancesFullMonthAndWeeklyPeriods() {
+        val (mStart, mEnd) = DomainCalculations.renewBudgetDates("2026-12-01", "2026-12-31", "monthly")
+        assertEquals("2027-01-01", mStart)
+        assertEquals("2027-01-31", mEnd)
+
+        val (wStart, wEnd) = DomainCalculations.renewBudgetDates("2026-12-21", "2026-12-27", "weekly")
+        assertEquals("2026-12-28", wStart)
+        assertEquals("2027-01-03", wEnd)
+    }
+
+    @Test
+    fun computeMonthlyTrend_aggregatesIncomeAndExpenseAcrossMonths() {
+        val today = LocalDate.of(2026, 12, 31)
+        val txs = listOf(
+            TransactionEntity(id = "t1", transactionType = "income", amount = 5_000_000.0, date = "2026-11-05"),
+            TransactionEntity(id = "t2", transactionType = "expense", amount = 2_000_000.0, date = "2026-11-12"),
+            TransactionEntity(id = "t3", transactionType = "expense", amount = 1_500_000.0, date = "2026-12-10"),
+            TransactionEntity(id = "t4", transactionType = "expense", amount = 999_000.0, date = "2026-12-15", isDeleted = true)
+        )
+        val trend = DomainCalculations.computeMonthlyTrend(txs, monthsCount = 3, today = today)
+        assertEquals(3, trend.size)
+        assertEquals("2026-10", trend[0].yearMonth)
+        assertEquals(0.0, trend[0].income, 0.01)
+        assertEquals("2026-11", trend[1].yearMonth)
+        assertEquals(5_000_000.0, trend[1].income, 0.01)
+        assertEquals(2_000_000.0, trend[1].expense, 0.01)
+        assertEquals("2026-12", trend[2].yearMonth)
+        assertEquals(1_500_000.0, trend[2].expense, 0.01)
+    }
 }

@@ -15,9 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TransactionEntity::class,
         BillEntity::class,
         DebtEntity::class,
-        DebtPaymentEntity::class
+        DebtPaymentEntity::class,
+        RecurringRuleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class KasanaraDatabase : RoomDatabase() {
@@ -28,6 +29,7 @@ abstract class KasanaraDatabase : RoomDatabase() {
     abstract fun billDao(): BillDao
     abstract fun debtDao(): DebtDao
     abstract fun debtPaymentDao(): DebtPaymentDao
+    abstract fun recurringRuleDao(): RecurringRuleDao
 
     companion object {
         @Volatile
@@ -96,13 +98,37 @@ abstract class KasanaraDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS recurring_rules (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        transaction_type TEXT NOT NULL DEFAULT 'income',
+                        amount REAL NOT NULL DEFAULT 0.0,
+                        description TEXT NOT NULL DEFAULT '',
+                        wallet TEXT NOT NULL DEFAULT '',
+                        category TEXT,
+                        frequency TEXT NOT NULL DEFAULT 'monthly',
+                        next_date TEXT NOT NULL DEFAULT '',
+                        is_active INTEGER NOT NULL DEFAULT 1,
+                        is_deleted INTEGER NOT NULL DEFAULT 0,
+                        updated_at TEXT NOT NULL DEFAULT ''
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_recurring_rules_next_date ON recurring_rules (next_date)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_recurring_rules_is_active ON recurring_rules (is_active)")
+            }
+        }
+
         fun getInstance(context: Context): KasanaraDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     KasanaraDatabase::class.java,
                     "kasanara_native.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
             }
         }
     }

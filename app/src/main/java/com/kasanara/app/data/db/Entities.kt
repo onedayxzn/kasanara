@@ -124,3 +124,21 @@ data class DebtPaymentEntity(
     @ColumnInfo(name = "is_deleted") val isDeleted: Boolean = false,
     @ColumnInfo(name = "updated_at") val updatedAt: String = ""
 )
+
+@Entity(
+    tableName = "recurring_rules",
+    indices = [Index(value = ["next_date"]), Index(value = ["is_active"])]
+)
+data class RecurringRuleEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "transaction_type") val transactionType: String = "income",
+    val amount: Double = 0.0,
+    val description: String = "",
+    val wallet: String = "",
+    val category: String? = null,
+    val frequency: String = "monthly",
+    @ColumnInfo(name = "next_date") val nextDate: String = "",
+    @ColumnInfo(name = "is_active") val isActive: Boolean = true,
+    @ColumnInfo(name = "is_deleted") val isDeleted: Boolean = false,
+    @ColumnInfo(name = "updated_at") val updatedAt: String = ""
+)

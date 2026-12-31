@@ -12,7 +12,8 @@ data class BackupPayload(
     val transactions: List<BackupTransaction> = emptyList(),
     val bills: List<BackupBill> = emptyList(),
     val debts: List<BackupDebt> = emptyList(),
-    @SerialName("debt_payments") val debtPayments: List<BackupDebtPayment> = emptyList()
+    @SerialName("debt_payments") val debtPayments: List<BackupDebtPayment> = emptyList(),
+    @SerialName("recurring_rules") val recurringRules: List<BackupRecurringRule> = emptyList()
 )
 
 @Serializable
@@ -119,6 +120,21 @@ data class BackupDebtPayment(
     @SerialName("affect_wallet") val affectWallet: Boolean = true,
     val notes: String = "",
     @SerialName("transaction_id") val transactionId: String? = null,
+    @SerialName("is_deleted") val isDeleted: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String = ""
+)
+
+@Serializable
+data class BackupRecurringRule(
+    val id: String,
+    @SerialName("transaction_type") val transactionType: String = "income",
+    val amount: Double = 0.0,
+    val description: String = "",
+    val wallet: String = "",
+    val category: String? = null,
+    val frequency: String = "monthly",
+    @SerialName("next_date") val nextDate: String = "",
+    @SerialName("is_active") val isActive: Boolean = true,
     @SerialName("is_deleted") val isDeleted: Boolean = false,
     @SerialName("updated_at") val updatedAt: String = ""
 )
